@@ -60,10 +60,15 @@
         "src/proxy.ts",
         "src/instrumentation.ts",
         "src/app/api/health/**",
-        "next.config.ts"
+        "next.config.ts",
+        "src/server/env.ts",
+        "src/server/env.test.ts",
+        "SECURITY.md",
+        "docs/ENVIRONMENT.md",
+        ".env.example"
       ],
       "verify": ["pnpm build"],
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "04",
@@ -72,7 +77,7 @@
       "dependsOn": ["01"],
       "owns": ["src/server/pricing/**"],
       "verify": [],
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "05",

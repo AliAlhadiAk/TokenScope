@@ -55,3 +55,13 @@ export const limitSchema;
 ## Out of scope
 
 Authentication, rate limiting, and the data routes.
+
+## Changes after review (decided on main)
+
+- Step 03 also owns `src/server/env.ts` (and its test), `SECURITY.md`, `docs/ENVIRONMENT.md` and `.env.example`.
+- **Published port.** The Host allowlist must use the port a client sees, not the in-container `PORT` (`8080`). Read `TOKENSCOPE_PORT` (the published host port, default `5299`) in `env.ts` and build the default allowlist from it. Entries in `TOKENSCOPE_ALLOWED_HOSTS` may carry their own port. Test an allowlist port that differs from `PORT`.
+- **Unset `HOSTNAME`.** `env.ts` exposes whether `HOSTNAME` was set (raw value, no default). `instrumentation.ts` passes `undefined` to `assertBindAllowed` when it was unset, which is refused. Keep the `NODE_ENV === "production"` gate and record it in the docs.
+- **Bad environment stops the process.** If `getEnv()` throws in `register()`, log the variable names (never values) and exit 1, like `exitUnlessBindAllowed`.
+- **Proxy independent of the database.** `proxy.ts` must not need `DATABASE_URL`: parse only the host and port fields with their own schema.
+- **Docs.** Record `'unsafe-inline'` (and that a nonce CSP could replace it), the bind guard as built (no longer "proposed"), the production gate, and the `process.exit` wrapper in `SECURITY.md` and `docs/ENVIRONMENT.md`.
+- **Tests.** `proxy()` returns the 403 envelope for a bad Host and passes a good one; `exitUnlessBindAllowed`; `/api/health` rejects a bad Host, a bad Origin and an oversized body.

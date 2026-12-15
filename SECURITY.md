@@ -24,11 +24,12 @@ TokenScope has **no built-in authentication**. Network reachability is the only 
 
 ### Network exposure
 - Bind `127.0.0.1`. Publish Docker ports as `127.0.0.1:5299:8080` and `127.0.0.1:55432:5432`. An unprefixed `-p 5299:8080` exposes the service to the network.
-- **Bind guard (proposed, pending confirmation):** at startup, if the effective bind address is not loopback and no authenticated-gateway setting is present, refuse to start. The guard exists so a config mistake (for example `HOSTNAME=0.0.0.0`) cannot silently publish an unauthenticated API.
+- **Bind guard (built):** `src/instrumentation.ts` runs it at startup in production builds only (`NODE_ENV === "production"`; `next dev` passes its own `-H 127.0.0.1` and may see an unrelated `HOSTNAME`). A non-loopback `HOSTNAME`, or an unset one (the standalone server then binds every interface), is refused unless `TOKENSCOPE_PUBLISHED_LOOPBACK` or `TOKENSCOPE_GATEWAY` is true. Next keeps serving when `register()` throws, so the guard logs a stable code, prints the reason, and calls `process.exit(1)`. An invalid environment ends the process the same way, naming variables and never values. `pnpm start` is also production and therefore guarded.
 - An authenticated gateway must cover **all** routes: dashboard, API, `/v1/logs`, and `/mcp`.
 
 ### Browser-origin protection
-- Validate `Host` against an allowlist (`localhost:PORT`, `127.0.0.1:PORT`, plus configured gateway host). Rejects DNS-rebinding.
+- `src/proxy.ts` validates `Host` (with port) against an allowlist for every path, static files included. The port is the **published** one (`TOKENSCOPE_PORT`, default 5299), not the in-container `PORT`. `TOKENSCOPE_ALLOWED_HOSTS` entries may carry their own port. The proxy parses only network variables, so it does not need `DATABASE_URL`. A missing `Origin` passes (Claude Code sends none); `Origin: null` is rejected.
+- **CSP exception:** `next.config.ts` sets `script-src` and `style-src` with `'unsafe-inline'`, because Next injects inline hydration scripts and styles. No other host is allowed. A nonce-based CSP could replace it; that is not done yet.
 - For requests carrying `Origin`, require it to match the allowlist. State-changing routes (manual import, sync now) additionally require a same-origin `Origin` and a JSON or multipart content type.
 - No wildcard CORS. No `Access-Control-Allow-Origin: *` anywhere.
 

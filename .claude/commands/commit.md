@@ -20,7 +20,7 @@ Optional hint from the user: $ARGUMENTS
    - Files larger than expected, build output, `node_modules`
    Tell the user what you found and stop.
 4. **Split by intent.** One logical change per commit. Typical split: schema and its migration; ingestion code and its tests; docs; tooling. Never mix a refactor with a behavior change. Stage by explicit path (`git add <paths>`), never `git add -A` or `git add .`.
-5. **Verify before committing code.** Run the checks that exist (`npm run typecheck`, `npm run lint`, `npx vitest run`). For ingestion, pricing, schema, or aggregate changes also run `verify:ingestion`. Do not commit code you have not run. If a check does not exist yet, say so in your report.
+5. **Verify before committing code.** Run the checks that exist (`pnpm check`). For ingestion, pricing, schema, or aggregate changes also run `verify:ingestion`. Do not commit code you have not run. If a check does not exist yet, say so in your report.
 6. **Write the message** (format below), then commit with a heredoc so formatting is preserved.
 7. **Report.** Show `git log --oneline` for the new commits, and list anything left uncommitted and why.
 
@@ -45,6 +45,7 @@ Mention invariants touched and how they are still upheld.>
 
 ## Guardrails
 
+- On a `step/*` branch, run `pnpm step check` too: it lists files outside the step.
 - Never `--no-verify`, never `--amend` a commit that was already pushed, never `git reset --hard`, never force-push.
 - Never commit with failing checks to "fix later".
 - If a hook or check blocks you, fix the cause. Do not bypass it.

@@ -1,3 +1,4 @@
+import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { migrate } from "@/server/db/migrate";
@@ -8,10 +9,12 @@ import { openTestDatabase } from "@/../tests/harness/test-pool";
 
 describe("withReadOnly", () => {
   let close: () => Promise<void>;
+  let pool: Pool;
 
   beforeAll(async () => {
     const database = await openTestDatabase();
     close = database.close;
+    pool = database.pool;
     process.env.DATABASE_URL = database.url;
     await migrate({ pool: database.pool });
   });
@@ -59,5 +62,28 @@ describe("withReadOnly", () => {
     const rows = await withReadOnly((client) => client.query("SELECT 1 AS one"));
 
     expect(rows.rows[0]).toEqual({ one: 1 });
+  });
+
+  it("runs in UTC regardless of the server setting", async () => {
+    const result = await withReadOnly((client) => client.query("SELECT current_setting('TimeZone') AS zone"));
+
+    expect(result.rows[0]).toEqual({ zone: "UTC" });
+  });
+
+  it("does not see a row committed by another connection between two reads", async () => {
+    const count = (): string => "SELECT count(*) AS n FROM api_requests WHERE event_key = 'snapshot-row'";
+
+    const reads = await withReadOnly(async (client) => {
+      const before = await client.query(count());
+      await pool.query(
+        "INSERT INTO api_requests (source, event_key, event_time) VALUES ('live', 'snapshot-row', now())",
+      );
+      const after = await client.query(count());
+      return [before.rows[0] as unknown, after.rows[0] as unknown];
+    });
+    const later = await withReadOnly((client) => client.query(count()));
+
+    expect(reads).toEqual([{ n: 0 }, { n: 0 }]);
+    expect(later.rows[0]).toEqual({ n: 1 });
   });
 });

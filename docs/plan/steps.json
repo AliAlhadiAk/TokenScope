@@ -140,7 +140,7 @@
         "src/components/**"
       ],
       "verify": ["pnpm build"],
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "09",

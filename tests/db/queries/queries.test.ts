@@ -138,7 +138,7 @@ describe("queries", () => {
         for (const r of ALL_RANGES) {
           const summary = await getSummary(r);
           const models = await getModelBreakdown(r, 500);
-          const unpriced = await getUnpricedModels(r);
+          const unpriced = await getUnpricedModels(r, 500);
           expect(models.data.reduce((sum, m) => sum + m.requests, 0)).toBe(summary.data.requests);
           expect(models.data.reduce((sum, m) => sum + m.unpricedCount, 0)).toBe(summary.data.unpricedCount);
           expect(unpriced.data.reduce((sum, m) => sum + m.requests, 0)).toBe(summary.data.unpricedCount);
@@ -200,6 +200,10 @@ describe("queries", () => {
     expect(() => getSeries(range("2026-01-01T00:00:00Z", "2026-01-15T00:00:00Z"), "1m")).toThrow(QueryRangeError);
   });
 
+  it("rejects an out-of-bounds unpriced limit", () => {
+    expect(() => getUnpricedModels(range("2026-01-15T00:00:00Z", "2026-01-16T00:00:00Z"), 501)).toThrow(QueryRangeError);
+  });
+
   it("rejects an out-of-bounds model limit", () => {
     expect(() => getModelBreakdown(range("2026-01-15T00:00:00Z", "2026-01-16T00:00:00Z"), 0)).toThrow(QueryRangeError);
   });
@@ -213,8 +217,10 @@ describe("queries", () => {
     const r = range("2026-02-01T00:00:00Z", "2026-02-02T00:00:00Z", "history");
 
     const summary = await getSummary(r);
-    const unpriced = await getUnpricedModels(r);
+    const unpriced = await getUnpricedModels(r, 500);
+    const oneModel = await getUnpricedModels(r, 1);
 
+    expect(oneModel.data).toHaveLength(1);
     expect(summary.data).toMatchObject({ requests: 2, costMicrodollars: null, pricedCount: 0, unpricedCount: 2 });
     expect(summary.data.tokens.input).toBe(30);
     expect(unpriced.data).toEqual([

@@ -68,7 +68,7 @@
         ".env.example"
       ],
       "verify": ["pnpm build"],
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "04",

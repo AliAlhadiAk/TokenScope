@@ -25,7 +25,7 @@
         "src/server/identity.test.ts"
       ],
       "verify": ["pnpm build"],
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "02",

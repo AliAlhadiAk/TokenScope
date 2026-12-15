@@ -19,4 +19,14 @@ describe("withEarliestTimes", () => {
     ]);
     expect(rows[0]?.tokens.output).toBe(90);
   });
+
+  it("never takes the time of a row the writer would refuse", () => {
+    const valid = makeUsageRow({ eventKey: "k", eventTime: new Date("2026-01-15T10:00:05Z") });
+    const outOfRange = makeUsageRow({ eventKey: "k", eventTime: new Date("0000-01-01T00:00:00Z") });
+
+    const rows = withEarliestTimes([valid, outOfRange]);
+
+    expect(rows[0]?.eventTime.toISOString()).toBe("2026-01-15T10:00:05.000Z");
+    expect(rows[1]?.eventTime.getTime()).toBe(outOfRange.eventTime.getTime());
+  });
 });

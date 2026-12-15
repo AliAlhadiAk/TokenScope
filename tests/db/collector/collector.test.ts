@@ -197,6 +197,20 @@ describe("scanOnce", () => {
     expect(saved.rows[0]?.byte_offset).toBe((await stat(file)).size);
   });
 
+  it("stores a valid snapshot at its own time when a duplicate has an unwritable year-0000 time", async () => {
+    const h = await open();
+    await writeFile(join(h.root, "session.jsonl"), jsonl([
+      assistantLine({ requestId: "req_y0", timestamp: "2026-01-15T10:00:05.000Z", usage: { input_tokens: 100, output_tokens: 10 } }),
+      assistantLine({ requestId: "req_y0", timestamp: "0000-01-01T00:00:00Z", usage: { input_tokens: 100, output_tokens: 5 } }),
+    ]));
+
+    const result = await h.scan();
+
+    const stored = await h.pool.query<{ t: Date }>("SELECT event_time AS t FROM api_requests");
+    expect(result).toMatchObject({ inserted: 1, writeSkipped: 1 });
+    expect(stored.rows.map((row) => row.t.toISOString())).toEqual(["2026-01-15T10:00:05.000Z"]);
+  });
+
   it("skips a line over the limit without failing the file", async () => {
     const h = await open();
     const file = join(h.root, "session.jsonl");

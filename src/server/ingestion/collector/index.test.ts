@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { UsageRow } from "@/lib/contracts";
+import type * as FsModule from "node:fs/promises";
+
 import type * as DiscoverModule from "@/server/ingestion/collector/discover";
 
 import { assistantLine, jsonl } from "@/../fixtures/transcripts/lines";
@@ -12,9 +14,29 @@ const mocks = vi.hoisted(() => ({
   writeUsage: vi.fn<(rows: readonly UsageRow[]) => Promise<unknown>>(),
   saveCheckpoint: vi.fn<() => Promise<void>>(),
   discover: vi.fn<(root: string) => Promise<unknown>>(),
+  failOn: null as "stat" | "head" | "lines" | null,
 }));
 
 vi.mock("@/server/db/writer/usage", () => ({ writeUsage: mocks.writeUsage }));
+vi.mock("node:fs/promises", async (original) => {
+  const actual = await original<typeof FsModule>();
+  const ioError = (): Promise<never> => Promise.reject(Object.assign(new Error("EIO"), { code: "EIO", syscall: "read" }));
+  const open = async (path: string, flags: number) => {
+    const handle = await actual.open(path, flags);
+    if (!path.endsWith("broken.jsonl") || mocks.failOn === null) return handle;
+    let reads = 0;
+    return {
+      stat: () => (mocks.failOn === "stat" ? ioError() : handle.stat()),
+      read: (buffer: Buffer, offset: number, length: number, position: number) => {
+        reads += 1;
+        const failing = (mocks.failOn === "head" && reads === 1) || (mocks.failOn === "lines" && reads === 2);
+        return failing ? ioError() : handle.read(buffer, offset, length, position);
+      },
+      close: () => handle.close(),
+    };
+  };
+  return { ...actual, default: { ...actual, open }, open };
+});
 vi.mock("@/server/db/pool", () => ({ getPool: () => ({}) }));
 vi.mock("@/server/ingestion/collector/checkpoints", () => ({
   loadCheckpoints: () => Promise.resolve(new Map()),
@@ -42,6 +64,7 @@ describe("scanOnce error handling", () => {
     await writeFile(join(root, "session.jsonl"), jsonl([assistantLine({ requestId: "req_unit" })]));
     mocks.writeUsage.mockReset().mockResolvedValue({ inserted: 1, updated: 0, unchanged: 0, skipped: 0 });
     mocks.saveCheckpoint.mockReset().mockResolvedValue(undefined);
+    mocks.failOn = null;
   });
 
   afterEach(async () => {
@@ -76,4 +99,16 @@ describe("scanOnce error handling", () => {
 
     expect(result).toMatchObject({ files: 2, fileErrors: 1, inserted: 1, complete: true });
   });
+
+  it.each(["stat", "head", "lines"] as const)(
+    "counts a %s read failure in the middle of a file as a file error and goes on",
+    async (failOn) => {
+      await writeFile(join(root, "broken.jsonl"), jsonl([assistantLine({ requestId: "req_broken" })]));
+      mocks.failOn = failOn;
+
+      const result = await scanOnce(root);
+
+      expect(result).toMatchObject({ files: 2, fileErrors: 1, inserted: 1, complete: true });
+    },
+  );
 });

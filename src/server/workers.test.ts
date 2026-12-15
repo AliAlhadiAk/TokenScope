@@ -1,10 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type * as TimersModule from "node:timers/promises";
+
 const mocks = vi.hoisted(() => ({
   scanOnce: vi.fn<(root: string, options: { signal?: AbortSignal }) => Promise<unknown>>(),
   refreshPending: vi.fn<(now: Date) => Promise<unknown>>(),
   closePool: vi.fn<() => Promise<void>>(),
   migrate: vi.fn<() => Promise<unknown>>(),
+  delay: vi.fn<(ms: number, value?: unknown, options?: { signal?: AbortSignal }) => Promise<unknown>>(),
+  realDelay: null as null | ((ms: number, value?: unknown, options?: { signal?: AbortSignal }) => Promise<unknown>),
   enabled: true,
 }));
 
@@ -12,6 +16,11 @@ vi.mock("@/server/ingestion/collector", () => ({ scanOnce: mocks.scanOnce }));
 vi.mock("@/server/db/writer/refresh", () => ({ refreshPending: mocks.refreshPending }));
 vi.mock("@/server/db/pool", () => ({ closePool: mocks.closePool }));
 vi.mock("@/server/db/migrate", () => ({ migrate: mocks.migrate }));
+vi.mock("node:timers/promises", async (original) => {
+  const actual = await original<typeof TimersModule>();
+  mocks.realDelay = actual.setTimeout;
+  return { ...actual, default: { ...actual, setTimeout: mocks.delay }, setTimeout: mocks.delay };
+});
 vi.mock("@/server/env", () => ({
   getEnv: () => ({ LocalUsage__Enabled: mocks.enabled, LocalUsage__ClaudePath: "/synthetic/root" }),
 }));
@@ -40,6 +49,7 @@ describe("workers", () => {
     mocks.refreshPending.mockReset().mockResolvedValue({ refreshed: false });
     mocks.closePool.mockReset().mockResolvedValue(undefined);
     mocks.migrate.mockReset().mockResolvedValue({ applied: [] });
+    mocks.delay.mockReset().mockImplementation((ms, value, options) => mocks.realDelay?.(ms, value, options) ?? Promise.resolve());
   });
 
   afterEach(async () => {
@@ -106,6 +116,23 @@ describe("workers", () => {
     expect(logged).toContain("collector.scan_failed");
     expect(logged).toContain("ECONNREFUSED");
     expect(logged).not.toContain("synthetic-user");
+  });
+
+  it("goes back to the normal interval after a good cycle following a failure", async () => {
+    const delays: number[] = [];
+    mocks.delay.mockImplementation((ms, value, options) => {
+      delays.push(ms);
+      return delays.length < 3 ? Promise.resolve() : (mocks.realDelay?.(ms, value, options) ?? Promise.resolve());
+    });
+    mocks.scanOnce
+      .mockRejectedValueOnce(new Error("synthetic"))
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(new Error("synthetic"));
+    startWorkers();
+
+    await until(() => delays.length === 3);
+
+    expect(delays).toEqual([2 * POLL_INTERVAL_MS, POLL_INTERVAL_MS, 2 * POLL_INTERVAL_MS]);
   });
 
   it("backs off after failures, up to a minute", () => {

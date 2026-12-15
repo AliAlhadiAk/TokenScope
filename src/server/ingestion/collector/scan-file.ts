@@ -4,6 +4,7 @@ import { constants, open } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 
 import type { UsageRow } from "@/lib/contracts";
+import { isWritable } from "@/server/db/writer/rows";
 import { writeUsage } from "@/server/db/writer/usage";
 import { parseTranscriptLine } from "@/server/ingestion/parsers/transcript";
 import { toUsageRow } from "@/server/ingestion/to-usage-row";
@@ -90,11 +91,13 @@ async function startOffset(handle: FileHandle, saved: Checkpoint | undefined, si
  */
 export function withEarliestTimes(rows: readonly UsageRow[]): UsageRow[] {
   const earliest = new Map<string, Date>();
-  for (const row of rows) {
+  // A row the writer will refuse (time outside its range, NUL in text) must not lend its time to a valid snapshot.
+  for (const row of rows.filter(isWritable)) {
     const known = earliest.get(row.eventKey);
     if (!known || row.eventTime.getTime() < known.getTime()) earliest.set(row.eventKey, row.eventTime);
   }
-  return rows.map((row) => ({ ...row, eventTime: earliest.get(row.eventKey) ?? row.eventTime }));
+  // Unwritable rows keep their own time, so the writer still refuses and counts them.
+  return rows.map((row) => (isWritable(row) ? { ...row, eventTime: earliest.get(row.eventKey) ?? row.eventTime } : row));
 }
 
 class FileReader {

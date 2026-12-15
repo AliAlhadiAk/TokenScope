@@ -77,7 +77,7 @@
       "dependsOn": ["01"],
       "owns": ["src/server/pricing/**"],
       "verify": [],
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "05",

@@ -47,6 +47,7 @@ function rateCardMicrodollars(
  */
 export function priceUsage(record: UsageRecord): Cost {
   const reported = record.reportedCostMicrodollars;
+  // An invalid reported cost (negative, fractional, NaN, unsafe) is no usable reported cost, so fall through.
   if (reported !== null && isCount(reported)) {
     return { microdollars: reported, origin: "reported", priceVersion: null };
   }

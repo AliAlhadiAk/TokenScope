@@ -50,6 +50,14 @@ describe("reported cost", () => {
     expect(priceUsage(record({ reported: 7, model: "nope" })).origin).toBe("reported");
   });
 
+  it.each([-1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])(
+    "is ignored when invalid (%s), so the rate card applies",
+    (reported) => {
+      const cost = priceUsage(record({ reported, tokens: { input: 1000 } }));
+      expect(cost).toEqual(priced(4000));
+    },
+  );
+
   it("wins over modifiers", () => {
     expect(priceUsage(record({ reported: 5, modifiers: ["batch"] })).origin).toBe("reported");
   });

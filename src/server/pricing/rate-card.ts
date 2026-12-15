@@ -43,6 +43,9 @@ const rates = (
 
 const OPUS_5_FAMILY = rates(5, 6.25, 10, 0.5, 25);
 
+// Cache-read rates follow the pricing page footnotes: 0.025x input for claude-fable-5-2,
+// 0.05x input for claude-opus-5-5 and claude-sonnet-5-5, and 0.10x input for claude-sonnet-5.
+// Models without a printed API id are left out on purpose, so they stay unpriced.
 export const RATE_CARD: Readonly<Record<string, ModelPricing>> = {
   "claude-fable-5-2": { rates: rates(8, 10, 16, 0.2, 40) },
   "claude-opus-5-5": { rates: rates(4, 5, 8, 0.2, 20) },

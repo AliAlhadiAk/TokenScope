@@ -47,7 +47,7 @@
         "tests/db/schema/**"
       ],
       "verify": ["pnpm test:db"],
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "03",

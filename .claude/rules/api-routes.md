@@ -58,7 +58,7 @@ paths:
 | `/api/summary` | GET | Totals for a source and range, with coverage. Query: `source`, `from`, `to` (all required) |
 | `/api/series` | GET | Time series for a source and range. Bucket chosen from the range length (`1m` up to 6 h, `1h` up to 14 d, else `1d`); optional `bucket` over 1,500 points is a 400. Points carry `partial` |
 | `/api/models` | GET | Breakdown by model, largest first. Optional `limit` (default 50, max 500) |
-| `/api/ingestion/status` | GET | Queue depth, collector offsets summary, aggregate refresh state |
+| `/api/ingestion/status` | GET | Standard envelope, context for `claude-local`. `data.lastScanAt` (ISO UTC or null), `data.refreshPending` (boolean), last scan counts and skip reasons, last failures by code. No file names, paths, or hashes. Queue depth is added by step 10 |
 | `/api/import/preview` | POST | Upload, validate, store preview for 10 minutes |
 | `/api/import/commit` | POST | Commit a preview by id |
 | `/mcp` | POST (GET) | MCP, read-only |

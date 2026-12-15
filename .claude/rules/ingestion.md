@@ -8,7 +8,7 @@ paths:
 # Ingestion rules
 
 - Every record carries a `source` (`live`, `claude-local`, `history`, `demo`). Never write one source's rows under another's name, and never reconcile across sources.
-- Identity is `(source, event_key)`. `event_key` is a hash of request/session identity; fall back to message identity only when request identity is absent. Records with no usable identity are skipped and counted, never stored.
+- Identity is `(source, event_key)`. `event_key` is a hash of request identity; fall back to message identity only when request identity is absent. The session id is not part of it: a resumed or copied session repeats requests under another session id. Records with no usable identity are skipped and counted, never stored.
 - Claim keys in `request_keys` and write rows with binary `COPY` inside **one transaction**. Never write rows without claiming keys, or keys without rows.
 - Persist only allowlisted usage fields. Parsers build a new object from an allowlist; they never spread or clone the input record. No prompts, responses, tool inputs, raw payloads, project names, or paths.
 - Unknown shapes and non-usage lines are skipped and counted. Never throw on a single bad line, never evaluate content.

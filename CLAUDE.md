@@ -6,7 +6,7 @@ Tracks Claude Code requests, tokens, and **estimated** API costs. Next.js app ba
 
 ## Status
 
-Scaffolded: Next.js (App Router, TypeScript strict, `src/`) with pnpm. Step 01 added dependencies, shared contracts (`src/lib`), env, logging, UI primitives and CI. Step 02 added migrations, the pools, read-only transactions and the Docker test database. Step 03 added the Host/Origin guard, bind guard and API envelope. Step 04 added the dated rate card. Step 05 added the binary COPY writer and the pending-range refresh. Step 07 added the exact-window queries and read API. No collector, MCP, or dashboard code yet. The build follows `docs/plan/README.md`: twelve steps, each with a plan, a branch, and owned files. Hooks block application code outside its step. Decisions are in `docs/DECISIONS.md`, and override any **(proposed)** tag that remains elsewhere. When you scaffold or change something, update this file and `docs/` in the same change.
+Scaffolded: Next.js (App Router, TypeScript strict, `src/`) with pnpm. Step 01 added dependencies, shared contracts (`src/lib`), env, logging, UI primitives and CI. Step 02 added migrations, the pools, read-only transactions and the Docker test database. Step 03 added the Host/Origin guard, bind guard and API envelope. Step 04 added the dated rate card. Step 05 added the binary COPY writer and the pending-range refresh. Step 07 added the exact-window queries and read API. Step 06 added the transcript parser, the local collector, the worker loop started from `instrumentation.ts`, `GET /api/ingestion/status` and `verify:ingestion`. No MCP or dashboard code yet. The build follows `docs/plan/README.md`: twelve steps, each with a plan, a branch, and owned files. Hooks block application code outside its step. Decisions are in `docs/DECISIONS.md`, and override any **(proposed)** tag that remains elsewhere. When you scaffold or change something, update this file and `docs/` in the same change.
 
 ## Invariants (never break these)
 
@@ -55,7 +55,7 @@ docs/               ARCHITECTURE.md, DECISIONS.md
 .claude/            rules, skills, hooks, settings
 ```
 
-## Commands (`package.json`; db, ingestion and stack commands are planned)
+## Commands (`package.json`; stack commands are planned)
 
 `dev`, `build`, `start`, `typecheck`, `lint`, `test`, `check` (all three), `step`, `db:migrate`, `verify:ingestion`, `stack:up`, `stack:down` (never with volume removal; see hooks).
 

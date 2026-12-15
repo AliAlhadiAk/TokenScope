@@ -197,6 +197,8 @@
         "package.json",
         "pnpm-lock.yaml",
         "scripts/smoke-stack.mjs",
+        "src/server/workers.ts",
+        "src/server/workers.test.ts",
         "tests/e2e/**"
       ],
       "verify": ["pnpm build", "pnpm smoke:stack"],

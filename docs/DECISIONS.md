@@ -40,6 +40,7 @@ P and Q numbers refer to the earlier proposals, which other files still cite.
 | D25 | Growing snapshots are replaced whole, never merged field by field | A mix of two snapshots has a cost that matches neither |
 | D26 | Optional attribution is not collected in v1 | It can hold private names, and no v1 view uses it |
 | D27 | The build follows `docs/plan`, one branch and one owner per step | Lets agents work in parallel without overwriting each other |
+| D28 | Live events in the in-memory queue can be lost on shutdown until step 12 handles SIGTERM | Next exits on SIGTERM before the drain finishes. Step 12 sets `NEXT_MANUAL_SIG_HANDLE` and exits explicitly after `stopWorkers`. The README says so |
 
 ## Open
 

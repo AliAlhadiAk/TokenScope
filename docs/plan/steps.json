@@ -182,7 +182,7 @@
         "tests/db/import/**"
       ],
       "verify": ["pnpm test:db", "pnpm verify:ingestion"],
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "12",

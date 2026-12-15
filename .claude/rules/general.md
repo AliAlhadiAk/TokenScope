@@ -13,13 +13,13 @@ Always loaded (no `paths:`). Path-specific rules add to these. Items marked **(p
 
 ## TypeScript
 
-- `strict: true`, `noUncheckedIndexedAccess: true`, `exactOptionalPropertyTypes: true` **(proposed)**. No `any`; use `unknown` and narrow. No `@ts-ignore`; `@ts-expect-error` needs a reason and a link to the cause.
+- `strict: true`, `noUncheckedIndexedAccess: true`, `exactOptionalPropertyTypes: true`. No `any`; use `unknown` and narrow. No `@ts-ignore`; `@ts-expect-error` needs a reason and a link to the cause.
 - `import type` for type-only imports. Explicit return types on exported functions.
 - Prefer `type` over `interface` unless extending. Discriminated unions over boolean flags. `as const` objects over enums.
 - Money and counts: integer microdollars and token counts travel as `bigint` or as `number` only after an explicit safe-integer check. Never as floats. Format to dollars only at the display edge.
 - Time: store and pass UTC instants (`Date` or ISO-8601 with `Z`). Bucket boundaries come from SQL (`time_bucket`), not from client-side date math.
 - Named constants for limits and thresholds (`MAX_IMPORT_BYTES`, `QUEUE_CAPACITY`, `STATEMENT_TIMEOUT_MS`). No magic numbers.
-- Imports: external, then internal (`@/` alias), then type imports. No deep relative paths (`../../..`). `@/` maps to `src/` **(proposed)**.
+- Imports: external, then internal (`@/` alias), then type imports. No deep relative paths (`../../..`). `@/` maps to `src/`.
 - Files stay small: a module does one job; components under ~150 lines; functions under ~40 lines with at most 3 levels of nesting. Early returns over nested `else`.
 
 ## Comments and naming
@@ -41,13 +41,13 @@ Always loaded (no `paths:`). Path-specific rules add to these. Items marked **(p
 ## Dependencies
 
 - Add a dependency only when it removes real code or risk. Check that it is maintained, typed, and license-compatible. Pin through the lockfile and commit it.
-- Package manager: whichever created the lockfile; do not mix managers **(open: choose one, see DECISIONS)**.
+- Package manager: pnpm.
 - No analytics, telemetry, fonts, or scripts fetched from third-party hosts at runtime. The app must work offline on loopback.
 
 ## Definition of done
 
-1. Typecheck and lint clean.
-2. Tests updated and passing (`vitest run`). Ingestion, pricing, schema, or aggregate changes also pass `verify:ingestion`.
+1. `pnpm check` passes (typecheck, lint with zero warnings, tests). On a step branch, `pnpm step verify` passes.
+2. Tests updated. Ingestion, pricing, schema, or aggregate changes also pass `verify:ingestion`.
 3. No invariant weakened; security-sensitive changes reviewed with the `security-review` skill.
 4. Docs and rules updated in the same change.
 5. You state what you ran and what you did not. No claim of "works" without running it.

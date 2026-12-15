@@ -43,7 +43,7 @@ paths:
 
 ## Scripts (`scripts/`)
 
-- Cross-platform: Node scripts (`.mjs`) over bash/PowerShell so Windows, macOS, and Linux behave the same. If a shell script is unavoidable, provide both.
+- Cross-platform: Node scripts (`.mjs`, or `.ts` through `tsx` when they import from `src/`) over bash/PowerShell so Windows, macOS, and Linux behave the same. If a shell script is unavoidable, provide both.
 - Scripts are idempotent and print what they will do before they do it. Anything that deletes or overwrites asks for confirmation unless `--yes` is passed; agents never pass `--yes` for destructive actions.
-- `scripts/verify-ingestion.mjs` starts its **own** disposable TimescaleDB container with a unique project name and removes only that container and its anonymous volume on exit. It never touches the dev stack.
+- `scripts/verify-ingestion.ts` starts its **own** disposable TimescaleDB container with a unique project name and removes only that container and its anonymous volume on exit. It never touches the dev stack.
 - Exit codes are meaningful (0 ok, non-zero failure). Output is concise; failures say what to do next.

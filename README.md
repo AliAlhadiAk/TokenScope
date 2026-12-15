@@ -4,7 +4,7 @@
 
 TokenScope records Claude Code API requests, token counts, and **estimated** costs into TimescaleDB. It imports your existing local history, follows new requests as they happen, shows them in a dashboard, and exposes read-only [MCP](https://modelcontextprotocol.io) tools so you can ask "what did I spend on Opus yesterday?" without leaving the terminal.
 
-> **Status: design complete, implementation not started.** This repository currently contains the architecture, security model, decision log, and the engineering guardrails (rules, skills, hooks) the build will follow. There is no application code yet. See [Roadmap](#roadmap). Nothing in this README describes behavior that has not been designed; features are written as plans, not claims.
+> **Status: scaffolded, features not started.** This repository contains a Next.js scaffold, the architecture, security model, decision log, [build plan](docs/plan/README.md), and the engineering guardrails (rules, skills, hooks, lint) the build follows. See [Roadmap](#roadmap). Nothing in this README describes behavior that has not been designed; features are written as plans, not claims.
 
 ## Why this project is interesting
 
@@ -58,7 +58,7 @@ TokenScope has **no built-in authentication**. That is a deliberate scope decisi
 - Host and Origin allowlists on every route (DNS-rebinding and cross-site defense), no wildcard CORS
 - Privacy allowlist at the parser; secrets never logged; the Claude projects folder is mounted read-only and Claude credentials are never mounted
 - Anything beyond localhost must sit behind an authenticated gateway
-- A startup guard that refuses a non-loopback bind without gateway configuration is proposed and awaiting a decision
+- A startup guard will refuse a non-loopback bind without gateway configuration
 
 Read [`SECURITY.md`](SECURITY.md) for the threat model, controls, and known limitations.
 
@@ -68,11 +68,11 @@ Read [`SECURITY.md`](SECURITY.md) for the threat model, controls, and known limi
 | --- | --- |
 | App | Next.js (App Router), TypeScript (strict), `output: 'standalone'` |
 | Database | PostgreSQL + TimescaleDB (hypertable, continuous aggregates) |
-| Bulk writes | Binary `COPY` (driver choice pending: `pg` + `pg-copy-streams` or `postgres.js`) |
+| Bulk writes | Binary `COPY` (`pg` + `pg-copy-streams`) |
 | Validation | Zod |
 | Protocol | MCP over HTTP, OTLP/HTTP JSON |
 | Packaging | Docker Compose |
-| Tests | Vitest (proposed), disposable TimescaleDB container for database tests |
+| Tests | Vitest, disposable TimescaleDB container for database tests |
 
 ## Design decisions
 
@@ -98,7 +98,7 @@ docs/                 Architecture, tech reference, environment, glossary, decis
 .env.example          Configuration template (placeholders only)
 ```
 
-Planned, not yet created: `src/` (app), `db/migrations/`, `fixtures/` (synthetic samples), `scripts/`, `docker-compose.yml`, `Dockerfile`.
+Planned, not yet created: `db/migrations/`, `fixtures/` (synthetic samples), `docker-compose.yml`, `Dockerfile`.
 
 ## AI-assisted development workflow
 
@@ -108,6 +108,7 @@ The repository is set up so an AI coding agent works inside the same constraints
 - **Rules** in `.claude/rules/` load only when matching files are touched: ingestion, pricing, database, MCP, network security, Next.js, API routes, frontend, infrastructure, testing, plus an always-on general rule.
 - **Skills** in `.claude/skills/` encode procedures: `add-migration`, `update-rate-card`, `add-mcp-report`, `add-ingestion-parser`, `verify-ingestion`, `security-review`.
 - **Hooks** in `.claude/hooks/` mechanically block destructive volume removal, destructive SQL, force-pushes, modification of source transcripts, unprefixed port publishing, all-interface binds, wildcard CORS, reads of `.env`, write SQL in MCP code, `cost ?? 0`, and test watch mode. They are heuristics, tested with 60 cases, and are a safety net, not a substitute for review.
+- **Build plan** in `docs/plan/`: twelve steps with owned files. `/build-step` gives each step a builder and a separate reviewer, and hooks keep both inside the plan.
 - **Commands**: `/commit` produces Conventional Commits and never pushes; `/review-tests` audits the suite.
 
 ## Getting started
@@ -127,8 +128,9 @@ Commands and variables are specified in [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT
 
 - [x] Architecture, security model, and decision log
 - [x] Engineering rules, skills, hooks, and tested guardrails
-- [ ] Resolve open decisions (bind guard, package manager, UI library, test runner)
-- [ ] Scaffold: Next.js app, Compose stack, migration runner, first migration
+- [x] Resolve open decisions (bind guard, package manager, UI library, test runner)
+- [x] Scaffold: Next.js app, lint, build plan and its enforcement
+- [ ] Foundation and database: shared contracts, migration runner, first migrations
 - [ ] Ingestion: parser, replay protection, binary `COPY` writer, local collector
 - [ ] Pricing: dated rate card and cost calculation
 - [ ] Rollups: continuous aggregates and exact-window queries

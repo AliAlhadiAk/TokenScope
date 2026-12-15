@@ -1,0 +1,199 @@
+{
+  "steps": [
+    {
+      "id": "01",
+      "slug": "foundation",
+      "title": "Dependencies, shared contracts, env, logging, CI",
+      "dependsOn": [],
+      "owns": [
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "vitest.config.mts",
+        "postcss.config.mjs",
+        "components.json",
+        ".github/workflows/**",
+        "src/lib/**",
+        "src/components/ui/**",
+        "src/app/globals.css",
+        "tests/factories/**",
+        "src/server/env.ts",
+        "src/server/env.test.ts",
+        "src/server/log.ts",
+        "src/server/log.test.ts",
+        "src/server/identity.ts",
+        "src/server/identity.test.ts"
+      ],
+      "verify": ["pnpm build"],
+      "status": "todo"
+    },
+    {
+      "id": "02",
+      "slug": "database",
+      "title": "Migrations, pools, read-only transactions, test database",
+      "dependsOn": ["01"],
+      "owns": [
+        ".github/workflows/**",
+        "db/migrations/**",
+        "docker-compose.yml",
+        "vitest.db.config.mts",
+        "scripts/db-migrate.ts",
+        "scripts/env-init.mjs",
+        "src/server/db/pool.ts",
+        "src/server/db/read.ts",
+        "src/server/db/migrate.ts",
+        "src/server/db/*.test.ts",
+        "tests/harness/**",
+        "tests/db/schema/**"
+      ],
+      "verify": ["pnpm test:db"],
+      "status": "todo"
+    },
+    {
+      "id": "03",
+      "slug": "security",
+      "title": "Host and Origin checks, bind guard, body limits, API envelope",
+      "dependsOn": ["01"],
+      "owns": [
+        "src/server/security/**",
+        "src/server/api/**",
+        "src/proxy.ts",
+        "src/instrumentation.ts",
+        "src/app/api/health/**",
+        "next.config.ts"
+      ],
+      "verify": ["pnpm build"],
+      "status": "todo"
+    },
+    {
+      "id": "04",
+      "slug": "pricing",
+      "title": "Dated rate card and cost calculation",
+      "dependsOn": ["01"],
+      "owns": ["src/server/pricing/**"],
+      "verify": [],
+      "status": "todo"
+    },
+    {
+      "id": "05",
+      "slug": "writer",
+      "title": "Binary COPY encoder and transactional usage writer",
+      "dependsOn": ["02"],
+      "owns": ["src/server/db/copy/**", "src/server/db/writer/**", "tests/db/writer/**"],
+      "verify": ["pnpm test:db"],
+      "status": "todo"
+    },
+    {
+      "id": "06",
+      "slug": "collector",
+      "title": "Transcript parser, local collector, workers, verify:ingestion",
+      "dependsOn": ["03", "04", "05"],
+      "owns": [
+        "fixtures/transcripts/**",
+        "scripts/verify-ingestion.ts",
+        "src/instrumentation.ts",
+        "src/server/workers.ts",
+        "src/server/workers.test.ts",
+        "src/server/ingestion/parsers/transcript*.ts",
+        "src/server/ingestion/collector/**",
+        "src/server/ingestion/to-usage-row*.ts",
+        "src/app/api/ingestion/**",
+        "tests/db/collector/**"
+      ],
+      "verify": ["pnpm test:db", "pnpm verify:ingestion"],
+      "status": "todo"
+    },
+    {
+      "id": "07",
+      "slug": "queries",
+      "title": "Exact-window queries and read API",
+      "dependsOn": ["02", "03"],
+      "owns": [
+        "src/server/db/queries/**",
+        "src/app/api/summary/**",
+        "src/app/api/series/**",
+        "src/app/api/models/**",
+        "tests/db/queries/**"
+      ],
+      "verify": ["pnpm test:db"],
+      "status": "todo"
+    },
+    {
+      "id": "08",
+      "slug": "dashboard",
+      "title": "Dashboard UI and demo data",
+      "dependsOn": ["05", "07"],
+      "owns": [
+        "scripts/demo-seed.ts",
+        "src/app/page.tsx",
+        "src/app/layout.tsx",
+        "src/app/loading.tsx",
+        "src/app/error.tsx",
+        "src/app/globals.css",
+        "src/components/**"
+      ],
+      "verify": ["pnpm build"],
+      "status": "todo"
+    },
+    {
+      "id": "09",
+      "slug": "mcp",
+      "title": "Read-only MCP tools at /mcp",
+      "dependsOn": ["03", "07"],
+      "owns": ["src/server/mcp/**", "src/app/mcp/**", "tests/db/mcp/**"],
+      "verify": ["pnpm test:db", "pnpm build"],
+      "status": "todo"
+    },
+    {
+      "id": "10",
+      "slug": "live",
+      "title": "OTLP ingest, bounded queue, batch drain",
+      "dependsOn": ["06"],
+      "owns": [
+        "fixtures/otlp/**",
+        "src/server/ingestion/parsers/otlp*.ts",
+        "src/server/ingestion/live/**",
+        "src/server/workers.ts",
+        "src/server/workers.test.ts",
+        "src/app/v1/**",
+        "src/app/api/ingestion/**",
+        "tests/db/live/**"
+      ],
+      "verify": ["pnpm test:db", "pnpm verify:ingestion"],
+      "status": "todo"
+    },
+    {
+      "id": "11",
+      "slug": "import",
+      "title": "Manual import with preview",
+      "dependsOn": ["06", "08"],
+      "owns": [
+        "src/server/ingestion/import/**",
+        "src/app/api/import/**",
+        "src/app/import/**",
+        "src/components/import/**",
+        "tests/db/import/**"
+      ],
+      "verify": ["pnpm test:db", "pnpm verify:ingestion"],
+      "status": "todo"
+    },
+    {
+      "id": "12",
+      "slug": "packaging",
+      "title": "Container image, full stack, end-to-end check",
+      "dependsOn": ["09", "10", "11"],
+      "owns": [
+        "Dockerfile",
+        ".dockerignore",
+        ".github/workflows/**",
+        "docker-compose.yml",
+        "package.json",
+        "pnpm-lock.yaml",
+        "scripts/smoke-stack.mjs",
+        "tests/e2e/**"
+      ],
+      "verify": ["pnpm build", "pnpm smoke:stack"],
+      "status": "todo"
+    }
+  ]
+}

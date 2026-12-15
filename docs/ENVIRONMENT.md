@@ -52,9 +52,11 @@ Single reference for configuration. `.env.example` mirrors this with placeholder
 | `pnpm check` | Typecheck, lint, and tests |
 | `pnpm step status` / `check` / `verify` / `done <id>` | Build-plan commands, see `docs/plan/README.md` |
 | `pnpm test` | `vitest run` (exits; no watch) |
-| `pnpm db:migrate` | Apply migrations (planned) |
+| `pnpm env:init` | A person runs this once: writes `.env` from `.env.example` with a random database password. Refuses if `.env` exists |
+| `pnpm db:migrate` | Apply `db/migrations` to `DATABASE_URL` (or the `TOKENSCOPE_DB_*` values) |
+| `pnpm test:db` | Schema tests against a disposable TimescaleDB container (needs Docker; no volume left behind) |
 | `pnpm verify:ingestion` | Deterministic ingestion checks against a disposable database (planned) |
-| `pnpm stack:up` | `docker compose up -d --build` (planned) |
+| `pnpm stack:up` | `docker compose up -d --build` (database only until step 12) |
 | `pnpm stack:down` | `docker compose stop`. Never removes volumes (planned) |
 
 Package manager: pnpm (see DECISIONS D9).

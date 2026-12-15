@@ -10,7 +10,7 @@ Versions pinned for this project (fill in at scaffold time; never `latest`):
 | pnpm | 11.24.0 | CI pins it in `.github/workflows/ci.yml` |
 | Next.js | 16.5.1 | App Router, `output: 'standalone'` |
 | React | 19.3.1 | |
-| TimescaleDB image | _tbd_ | `timescale/timescaledb:<version>-pg<major>`, pinned in step 02 |
+| TimescaleDB image | `timescale/timescaledb:2.32.3-pg17` | Pinned in `docker-compose.yml` and `tests/harness/database.ts`; keep them equal |
 | PostgreSQL driver | `pg` 8.23.1 + `pg-copy-streams` 7.0.0 | DECISIONS D13 |
 | MCP SDK | `@modelcontextprotocol/sdk` 1.32.2 | |
 | Zod | 4.6.7 | Input validation |

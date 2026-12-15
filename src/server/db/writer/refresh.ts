@@ -75,32 +75,52 @@ async function refreshAll(client: PoolClient, pending: readonly Range[], now: Da
   }
 }
 
+export type RefreshResult = { refreshed: boolean; reason?: "nothing-pending" | "lock-held" };
+
+// A range that reaches into the current day is trimmed to that day, not deleted: its tail is in an
+// open bucket of at least spend_1d. Re-refreshing a trimmed range later is idempotent.
+const CONSUME_PENDING = `
+WITH day AS (SELECT time_bucket('1 day', $2::timestamptz) AS start),
+trimmed AS (
+  UPDATE pending_refreshes SET from_time = GREATEST(from_time, (SELECT start FROM day))
+  WHERE id = ANY($1::bigint[]) AND to_time > (SELECT start FROM day)
+)
+DELETE FROM pending_refreshes WHERE id = ANY($1::bigint[]) AND to_time <= (SELECT start FROM day)`;
+
 /**
- * Refreshes `spend_1m`, `spend_1h` and `spend_1d` over the pending ranges, then deletes only the
- * ranges it read. Runs on a plain pool connection because a refresh cannot run in a transaction.
- * Ranges inside the current bucket are consumed without refreshing it; `spend_1m` and `spend_1h`
- * read such rows live, and the aggregate policies cover `spend_1d` once its day has ended.
- * @param now The instant that defines the current, unfinished bucket.
- * @returns `refreshed: false` when nothing was pending or another refresh holds the lock.
+ * Refreshes `spend_1m`, `spend_1h` and `spend_1d` over the pending ranges. Each view is refreshed
+ * only up to the start of its current bucket, because refreshing an unfinished bucket moves the
+ * watermark past it and hides rows written to it later. Whatever lies in the current day stays
+ * pending (trimmed to the day), so the open buckets of every view are refreshed once they close.
+ * Only ranges that were read are touched; ranges written during the refresh are untouched.
+ * Runs on a plain pool connection because a refresh cannot run in a transaction.
+ * @param now The instant that defines the current, unfinished buckets.
+ * @returns `refreshed: false` with a reason when nothing was pending or another refresh holds the lock.
  * @throws The database error of a failing refresh; the ranges stay pending for a retry.
  */
-export async function refreshPending(now: Date, options: RefreshOptions = {}): Promise<{ refreshed: boolean }> {
+export async function refreshPending(now: Date, options: RefreshOptions = {}): Promise<RefreshResult> {
   const client = await (options.pool ?? getPool()).connect();
+  let poisoned = false;
   try {
     const lock = await client.query<{ locked: boolean }>("SELECT pg_try_advisory_lock($1) AS locked", [REFRESH_LOCK_KEY]);
-    if (!lock.rows[0]?.locked) return { refreshed: false };
+    if (!lock.rows[0]?.locked) return { refreshed: false, reason: "lock-held" };
     try {
       const { ids, ranges } = await readPending(client);
-      if (ids.length === 0) return { refreshed: false };
+      if (ids.length === 0) return { refreshed: false, reason: "nothing-pending" };
       await client.query("SET statement_timeout = 0");
       await refreshAll(client, mergeOverlapping(ranges), now);
-      await client.query("DELETE FROM pending_refreshes WHERE id = ANY($1::bigint[])", [ids]);
+      await client.query(CONSUME_PENDING, [ids, now.toISOString()]);
       return { refreshed: true };
     } finally {
-      await client.query("RESET statement_timeout").catch(() => undefined);
-      await client.query("SELECT pg_advisory_unlock($1)", [REFRESH_LOCK_KEY]).catch(() => undefined);
+      // A client that still holds the lock or the unlimited timeout must not return to the pool.
+      try {
+        await client.query("RESET statement_timeout");
+        await client.query("SELECT pg_advisory_unlock($1)", [REFRESH_LOCK_KEY]);
+      } catch {
+        poisoned = true;
+      }
     }
   } finally {
-    client.release();
+    client.release(poisoned);
   }
 }

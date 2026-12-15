@@ -9,6 +9,22 @@ export function totalTokens(row: UsageRow): number {
   return input + output + cacheRead + cacheWrite;
 }
 
+function hasNul(value: string | null): boolean {
+  return value !== null && value.includes("\u0000");
+}
+
+function isCount(value: number | null): boolean {
+  return value === null || Number.isSafeInteger(value);
+}
+
+/** False for rows the database or encoder would reject: NUL in text, a bad time, unsafe integers. */
+export function isWritable(row: UsageRow): boolean {
+  const { tokens, cost } = row;
+  if (Number.isNaN(row.eventTime.getTime())) return false;
+  if ([row.source, row.eventKey, row.sessionHash, row.model, cost.origin, cost.priceVersion].some(hasNul)) return false;
+  return [tokens.input, tokens.output, tokens.cacheRead, tokens.cacheWrite, tokens.cacheWrite5m, tokens.cacheWrite1h, cost.microdollars].every(isCount);
+}
+
 export function rowKey(row: UsageRow): string {
   return `${row.source}\u0000${row.eventKey}`;
 }

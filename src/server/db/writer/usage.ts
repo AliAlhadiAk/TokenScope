@@ -5,7 +5,7 @@ import type { UsageRow } from "@/lib/contracts";
 import { getPool } from "@/server/db/pool";
 
 import { copyRows } from "./copy-rows";
-import { collapseRows, rowKey } from "./rows";
+import { collapseRows, isWritable, rowKey } from "./rows";
 import { updateLarger } from "./update-rows";
 
 export const MAX_BATCH_ROWS = 5_000;
@@ -16,7 +16,7 @@ export type WriteMode =
   /** claude-local: a later, larger snapshot replaces the stored one. */
   | "keep-largest";
 
-export type WriteResult = { inserted: number; updated: number; unchanged: number };
+export type WriteResult = { inserted: number; updated: number; unchanged: number; skipped: number };
 
 export type WriteOptions = {
   /** Defaults to the shared pool. Tests pass their own. */
@@ -29,7 +29,10 @@ SELECT * FROM unnest($1::text[], $2::text[], $3::timestamptz[])
 ON CONFLICT DO NOTHING
 RETURNING source, event_key`;
 
-const RECORD_PENDING = "INSERT INTO pending_refreshes (from_time, to_time) VALUES ($1, $2)";
+const MS_PER_DAY = 86_400_000;
+const RECORD_PENDING = `
+INSERT INTO pending_refreshes (from_time, to_time)
+SELECT * FROM unnest($1::timestamptz[], $2::timestamptz[])`;
 
 async function claimKeys(client: PoolClient, rows: readonly UsageRow[]): Promise<Set<string>> {
   const result = await client.query<{ source: string; event_key: string }>(CLAIM_KEYS, [
@@ -40,13 +43,26 @@ async function claimKeys(client: PoolClient, rows: readonly UsageRow[]): Promise
   return new Set(result.rows.map((row) => `${row.source}\u0000${row.event_key}`));
 }
 
+/** One range per UTC day touched, so a batch spanning years does not become one wide refresh. */
 async function recordPending(client: PoolClient, changed: readonly Date[]): Promise<void> {
   if (changed.length === 0) return;
-  const times = changed.map((time) => time.getTime());
+  const perDay = new Map<number, { min: number; max: number }>();
+  for (const time of changed) {
+    const ms = time.getTime();
+    const day = Math.floor(ms / MS_PER_DAY);
+    const range = perDay.get(day);
+    if (range) {
+      range.min = Math.min(range.min, ms);
+      range.max = Math.max(range.max, ms);
+    } else {
+      perDay.set(day, { min: ms, max: ms });
+    }
+  }
+  const ranges = [...perDay.values()];
   // to_time is exclusive, so the latest change needs one more millisecond to be inside the range.
   await client.query(RECORD_PENDING, [
-    new Date(Math.min(...times)).toISOString(),
-    new Date(Math.max(...times) + 1).toISOString(),
+    ranges.map((range) => new Date(range.min).toISOString()),
+    ranges.map((range) => new Date(range.max + 1).toISOString()),
   ]);
 }
 
@@ -63,6 +79,7 @@ async function writeBatch(client: PoolClient, rows: readonly UsageRow[], mode: W
     inserted: claimed.length,
     updated: replaced.length,
     unchanged: known.length - replaced.length,
+    skipped: 0,
   };
 }
 
@@ -88,7 +105,8 @@ async function inTransaction(pool: Pool, run: (client: PoolClient) => Promise<Wr
  * @param rows Rows of any sources. Repeated keys in one call collapse before writing.
  * @param mode `first-wins` ignores known keys; `keep-largest` replaces a stored snapshot with a larger one.
  * @param options Optional pool override.
- * @returns How many rows were inserted, replaced by a larger snapshot, or left unchanged.
+ * Rows that the database would reject (NUL in text, invalid time, unsafe integers) are skipped and counted, never stored or logged.
+ * @returns How many rows were inserted, replaced by a larger snapshot, left unchanged, or skipped.
  * @throws The database error of a failing part; earlier parts stay committed, and a retry is safe.
  */
 export async function writeUsage(
@@ -97,8 +115,14 @@ export async function writeUsage(
   options: WriteOptions = {},
 ): Promise<WriteResult> {
   const pool = options.pool ?? getPool();
-  const collapsed = collapseRows(rows, mode);
-  const total: WriteResult = { inserted: 0, updated: 0, unchanged: rows.length - collapsed.length };
+  const writable = rows.filter(isWritable);
+  const collapsed = collapseRows(writable, mode);
+  const total: WriteResult = {
+    inserted: 0,
+    updated: 0,
+    unchanged: writable.length - collapsed.length,
+    skipped: rows.length - writable.length,
+  };
 
   for (let start = 0; start < collapsed.length; start += MAX_BATCH_ROWS) {
     const part = collapsed.slice(start, start + MAX_BATCH_ROWS);

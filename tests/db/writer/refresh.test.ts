@@ -61,7 +61,20 @@ describe("refreshPending", () => {
   afterAll(() => close());
 
   it("reports nothing refreshed when no range is pending", async () => {
-    expect(await refresh(AFTER_ALL_ROWS)).toEqual({ refreshed: false });
+    expect(await refresh(AFTER_ALL_ROWS)).toEqual({ refreshed: false, reason: "nothing-pending" });
+  });
+
+  it("reports a held lock instead of nothing pending", async () => {
+    const holder = await pool.connect();
+    await holder.query("SELECT pg_advisory_lock(7405117)");
+    await write([row("history", "lock-1", 1, "2026-01-05T00:00:00.000Z")], "first-wins");
+
+    const result = await refresh(AFTER_ALL_ROWS);
+    await holder.query("SELECT pg_advisory_unlock(7405117)");
+    holder.release();
+
+    expect(result).toEqual({ refreshed: false, reason: "lock-held" });
+    await refresh(AFTER_ALL_ROWS);
   });
 
   it("makes every aggregate equal the raw totals per source after a backfill", async () => {

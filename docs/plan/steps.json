@@ -106,7 +106,7 @@
         "tests/db/collector/**"
       ],
       "verify": ["pnpm test:db", "pnpm verify:ingestion"],
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "07",

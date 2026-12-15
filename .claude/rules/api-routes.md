@@ -55,9 +55,9 @@ paths:
 | Route | Method | Purpose |
 | --- | --- | --- |
 | `/v1/logs` | POST | OTLP/HTTP JSON ingest. Bounded queue, `202` or retryable rejection |
-| `/api/summary` | GET | Totals for a source and range, with coverage |
-| `/api/series` | GET | Time series for a source and range, bucket chosen server-side |
-| `/api/models` | GET | Breakdown by model |
+| `/api/summary` | GET | Totals for a source and range, with coverage. Query: `source`, `from`, `to` (all required) |
+| `/api/series` | GET | Time series for a source and range. Bucket chosen from the range length (`1m` up to 6 h, `1h` up to 14 d, else `1d`); optional `bucket` over 1,500 points is a 400. Points carry `partial` |
+| `/api/models` | GET | Breakdown by model, largest first. Optional `limit` (default 50, max 500) |
 | `/api/ingestion/status` | GET | Queue depth, collector offsets summary, aggregate refresh state |
 | `/api/import/preview` | POST | Upload, validate, store preview for 10 minutes |
 | `/api/import/commit` | POST | Commit a preview by id |

@@ -25,7 +25,7 @@ const text = incomingText(input.tool_input);
 if (isSource && /postgres(?:ql)?:\/\/[^:/\s'"`]+:[^@\s'"`]+@/i.test(text)) {
   block(
     `connection string with an inline password in ${filePath}. ` +
-      `Read it from the environment (ConnectionStrings__tokenscope) instead.`,
+      `Read it from the environment (DATABASE_URL, through src/server/env.ts) instead.`,
   );
 }
 

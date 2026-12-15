@@ -9,12 +9,12 @@ paths:
 
 # Testing rules
 
-- **Run tests so they exit.** `npx vitest run` (all) or `npx vitest run path/to/file.test.ts` (one file). Never bare `vitest` or a watch script: it hangs the session. The `test` script in `package.json` must be `vitest run`; watch mode is a separate `test:watch` script for humans. A hook blocks bare `npx vitest`. **(Vitest proposed; runner not yet confirmed)**
+- **Run tests so they exit.** `npx vitest run` (all) or `npx vitest run path/to/file.test.ts` (one file). Never bare `vitest` or a watch script: it hangs the session. The `test` script in `package.json` must be `vitest run`; watch mode is a separate `test:watch` script for humans. A hook blocks bare `npx vitest`.
 - Update or add tests in the same change as the code. Delete tests made obsolete by the change; do not leave them skipped.
 - Structure: Arrange/Act/Assert with blank lines, no `// Arrange` comments. Names state behavior (`it('keeps the larger token total when snapshots grow')`).
-- Layout **(proposed)**: unit tests co-located as `*.test.ts` beside the module; database and end-to-end tests under `tests/`; factories under `tests/factories/` that build synthetic records with partial overrides.
+- Layout: unit tests co-located as `*.test.ts` beside the module; database and end-to-end tests under `tests/`; factories under `tests/factories/` that build synthetic records with partial overrides.
 - Use **synthetic fixtures** in `fixtures/`. Never copy real transcript lines, real session IDs, real project names, or real paths into tests, snapshots, or comments.
-- Database tests run against a **disposable** TimescaleDB container with its own volume. Never point tests at the developer's data volume or at `55432` of a running dev stack.
+- Database tests run against a **disposable** TimescaleDB container (`pnpm test:db`) with its own volume. Never point tests at the developer's data volume or at `55432` of a running dev stack.
 - Required ingestion scenarios (all deterministic, no model requests):
   1. Backfill of an existing session file
   2. Appended records picked up on the next scan

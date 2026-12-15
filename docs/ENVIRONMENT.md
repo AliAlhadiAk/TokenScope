@@ -20,7 +20,7 @@ Single reference for configuration. `.env.example` mirrors this with placeholder
 | `TOKENSCOPE_DB_USER` | compose, app | `tokenscope` | Local development credential |
 | `TOKENSCOPE_DB_PASSWORD` | compose, app | none | **Secret.** Set locally; never committed, never logged |
 | `TOKENSCOPE_DB_NAME` | compose, app | `tokenscope` | |
-| `DATABASE_URL` **(proposed)** | app | built from the above in compose | Own-database deployments set this directly. Use TLS `verify-full` when not local. Never logged; errors print the variable name only |
+| `DATABASE_URL` | app | built from the above in compose | Own-database deployments set this directly. Use TLS `verify-full` when not local. Never logged; errors print the variable name only |
 | `TOKENSCOPE_CLAUDE_PROJECTS` | compose | `~/.claude/projects` | Host path mounted read-only at `/usage/claude` |
 | `LocalUsage__Enabled` | app | `false` | Turns the collector on. Names follow the reference repo **(proposed)** |
 | `LocalUsage__ClaudePath` | app | `/usage/claude` | Container path of the mounted folder |
@@ -46,16 +46,18 @@ Single reference for configuration. `.env.example` mirrors this with placeholder
 
 | Command | Does |
 | --- | --- |
-| `npm run dev` | Next.js dev server on loopback, for development only |
-| `npm run build` / `start` | Production build / run |
-| `npm run typecheck` / `lint` | Static checks |
-| `npm run test` | `vitest run` (exits; no watch). `test:watch` is a separate script for humans |
-| `npm run db:migrate` | Apply migrations |
-| `npm run verify:ingestion` | Deterministic ingestion checks against a disposable database |
-| `npm run stack:up` | `docker compose up -d --build` |
-| `npm run stack:down` | `docker compose stop`. Never removes volumes |
+| `pnpm dev` | Next.js dev server (Turbopack), for development only. Binds `127.0.0.1` |
+| `pnpm build` / `pnpm start` | Production build / run. `start` binds `127.0.0.1` (`next start -H 127.0.0.1`) |
+| `pnpm typecheck` / `pnpm lint` | Static checks (`tsc --noEmit`, ESLint with zero warnings) |
+| `pnpm check` | Typecheck, lint, and tests |
+| `pnpm step status` / `check` / `verify` / `done <id>` | Build-plan commands, see `docs/plan/README.md` |
+| `pnpm test` | `vitest run` (exits; no watch) |
+| `pnpm db:migrate` | Apply migrations (planned) |
+| `pnpm verify:ingestion` | Deterministic ingestion checks against a disposable database (planned) |
+| `pnpm stack:up` | `docker compose up -d --build` (planned) |
+| `pnpm stack:down` | `docker compose stop`. Never removes volumes (planned) |
 
-Package manager is undecided (DECISIONS open items); commands above assume `npm`.
+Package manager: pnpm (see DECISIONS D9).
 
 ## Rules for changing configuration
 

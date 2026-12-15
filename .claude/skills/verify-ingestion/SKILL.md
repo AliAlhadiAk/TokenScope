@@ -10,7 +10,7 @@ Uses **synthetic fixtures and a disposable database only**. No real transcripts,
 ## Steps
 
 1. **Start a disposable TimescaleDB** on a free loopback port with its own throwaway volume (project name distinct from the dev stack). Never reuse the dev volume. Never run `down -v` on the dev stack; remove only the disposable project's resources.
-2. **Run** `npm run verify:ingestion` (planned script; if missing, create it as part of the change and keep it deterministic).
+2. **Run** `pnpm verify:ingestion` (planned script; if missing, create it as part of the change and keep it deterministic).
 3. **Confirm each scenario passes:**
    1. Backfill of an existing session file
    2. Appended records picked up on the next scan

@@ -167,7 +167,7 @@
         "tests/db/live/**"
       ],
       "verify": ["pnpm test:db", "pnpm verify:ingestion"],
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "11",

@@ -118,7 +118,7 @@ docker compose
                 bind mount ~/.claude/projects → /usage/claude (readonly)
 ```
 
-Environment: `ConnectionStrings__tokenscope`-style connection string **(naming proposed)**, `TOKENSCOPE_PORT`, `TOKENSCOPE_DB_PORT`, `TOKENSCOPE_CLAUDE_PROJECTS`, `LocalUsage__Enabled`, `LocalUsage__ClaudePath`. Own-database deployments need the TimescaleDB extension and creation/ownership rights for migrations. Back up collector checkpoints with the usage rows.
+Environment: `DATABASE_URL`, `TOKENSCOPE_PORT`, `TOKENSCOPE_DB_PORT`, `TOKENSCOPE_CLAUDE_PROJECTS`, `LocalUsage__Enabled`, `LocalUsage__ClaudePath`. Own-database deployments need the TimescaleDB extension and creation/ownership rights for migrations. Back up collector checkpoints with the usage rows.
 
 ## Operating limits
 

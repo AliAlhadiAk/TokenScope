@@ -6,12 +6,25 @@ Versions pinned for this project (fill in at scaffold time; never `latest`):
 
 | Component | Version | Notes |
 | --- | --- | --- |
-| Node.js | _tbd_ | LTS; also the runtime for `.claude/hooks/*.mjs` |
-| Next.js | _tbd_ | App Router, `output: 'standalone'` |
-| TimescaleDB image | _tbd_ | `timescale/timescaledb:<version>-pg<major>` |
-| PostgreSQL driver | _tbd_ | `pg` + `pg-copy-streams` or `postgres.js` (DECISIONS P3) |
-| MCP SDK | _tbd_ | `@modelcontextprotocol/sdk` |
-| Zod | _tbd_ | Input validation |
+| Node.js | 24 (LTS line; developed on 24.20) | Also the runtime for `.claude/hooks/*.mjs` and CI |
+| pnpm | 11.24.0 | CI pins it in `.github/workflows/ci.yml` |
+| Next.js | 16.5.1 | App Router, `output: 'standalone'` |
+| React | 19.3.1 | |
+| TimescaleDB image | _tbd_ | `timescale/timescaledb:<version>-pg<major>`, pinned in step 02 |
+| PostgreSQL driver | `pg` 8.23.1 + `pg-copy-streams` 7.0.0 | DECISIONS D13 |
+| MCP SDK | `@modelcontextprotocol/sdk` 1.32.2 | |
+| Zod | 4.6.7 | Input validation |
+| Tailwind CSS | 4.3.5 | CSS-first config in `src/app/globals.css`, PostCSS plugin `@tailwindcss/postcss` |
+| shadcn/ui | components copied into `src/components/ui` (Radix primitives) | System fonts only; nothing loads from another host |
+| Recharts | 3.11.3 | Used through `src/components/ui/chart.tsx` |
+| Vitest | 5.1.2 | Two projects: `node` (`*.test.ts`) and `jsdom` (`*.test.tsx`); `server-only` aliased to its empty module |
+| tsx | 4.23.16 | Scripts importing `src/server` run with `--conditions=react-server` so `server-only` resolves to its empty module |
+
+### Known peer-dependency warnings
+
+`pnpm peers check` reports an unmet `eslint` peer: `eslint-plugin-import`, `eslint-plugin-jsx-a11y` and `eslint-plugin-react` (pulled in by `eslint-config-next` 16.5.1) declare ESLint up to 9, and the project uses ESLint 10. Lint runs clean with zero warnings, so this is accepted until `eslint-config-next` widens its ranges.
+
+pnpm 11 blocks dependency build scripts by default. `pnpm-workspace.yaml` sets `allowBuilds: esbuild: false`: esbuild ships its binary as a platform optional dependency, so its postinstall is not needed (verified: `pnpm tsx --version` and `pnpm install --frozen-lockfile` both succeed).
 
 ## 1. Claude Code as a data producer
 

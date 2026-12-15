@@ -20,9 +20,9 @@ Single reference for configuration. `.env.example` mirrors this with placeholder
 | `TOKENSCOPE_DB_USER` | compose, app | `tokenscope` | Local development credential |
 | `TOKENSCOPE_DB_PASSWORD` | compose, app | none | **Secret.** Set locally; never committed, never logged |
 | `TOKENSCOPE_DB_NAME` | compose, app | `tokenscope` | |
-| `DATABASE_URL` | app | built from the above in compose | Own-database deployments set this directly. Use TLS `verify-full` when not local. Never logged; errors print the variable name only |
+| `DATABASE_URL` | app | required; `postgres://` or `postgresql://` URL, built from the above in compose | Own-database deployments set this directly. Use TLS `verify-full` when not local. Never logged; errors print the variable name only |
 | `TOKENSCOPE_CLAUDE_PROJECTS` | compose | `~/.claude/projects` | Host path mounted read-only at `/usage/claude` |
-| `LocalUsage__Enabled` | app | `false` | Turns the collector on. Names follow the reference repo **(proposed)** |
+| `LocalUsage__Enabled` | app | `false` | `true` or `false`. Turns the collector on. Names follow the reference repo |
 | `LocalUsage__ClaudePath` | app | `/usage/claude` | Container path of the mounted folder |
 | `HOSTNAME` | Next.js standalone | `0.0.0.0` in the container image, `127.0.0.1` for host dev | See `.claude/rules/infrastructure.md` |
 | `PORT` | Next.js standalone | `8080` in the container | |
@@ -62,5 +62,6 @@ Package manager: pnpm (see DECISIONS D9).
 ## Rules for changing configuration
 
 - Adding a variable: add it here, in `.env.example`, and in the Zod schema in `src/server/env.ts` in the same change.
+- `getEnv()` requires `DATABASE_URL` and throws without it, so call it lazily at runtime (a request, a worker start), never at module load or build time: `next build` runs without the variable.
 - A variable that holds a secret is never printed, never in an error message, never in a client bundle, never in a test snapshot.
 - Defaults must be safe: loopback, collector off, no credentials.

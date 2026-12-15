@@ -59,8 +59,8 @@ paths:
 | `/api/series` | GET | Time series for a source and range. Bucket chosen from the range length (`1m` up to 6 h, `1h` up to 14 d, else `1d`); optional `bucket` over 1,500 points is a 400. Points carry `partial` |
 | `/api/models` | GET | Breakdown by model, largest first. Optional `limit` (default 50, max 500) |
 | `/api/ingestion/status` | GET | Standard envelope, context for `claude-local`. `data.lastScanAt` (ISO UTC or null), `data.refreshPending` (boolean), last scan counts and skip reasons, last failures by code. No file names, paths, or hashes. Queue depth is added by step 10 |
-| `/api/import/preview` | POST | Upload, validate, store preview for 10 minutes |
-| `/api/import/commit` | POST | Commit a preview by id |
+| `/api/import/preview` | POST | `application/x-ndjson`, streamed, at most 10 MiB and 50,000 non-blank lines (413). Returns preview id, counts, bounds, models, skips under context `history`. 422 when no usage record is found. Same-origin required (Origin must be present) |
+| `/api/import/commit` | POST | `{ "previewId": uuid }`. Returns `inserted` and `alreadyKnown`. 404 unknown, 410 expired, 503 write failed (preview kept). Same-origin required |
 | `/mcp` | POST (GET, DELETE: 405) | MCP, read-only, stateless, 256 KiB body cap |
 
 Update this table when a route is added; the implementation is the authority, this is the index.

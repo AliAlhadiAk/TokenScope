@@ -42,6 +42,8 @@ Start Claude Code with a settings file that points its OTLP/HTTP JSON exporter a
 ### Manual import
 Preview → import. Maximum 10 MiB and 50,000 records. Preview expires after 10 minutes. Intended for completed sessions; use the collector for growing files. Keeps the first imported version of each request across uploads.
 
+Implemented (step 11): the upload streams line by line through `parseTranscriptLine` and only usage rows are kept, in an in-process store (5 previews, 10 minutes, ids from `crypto.randomUUID()`, shared across route bundles through `globalThis`). Snapshots of one request in the file are grouped first (largest kept, earliest time), then written with `first-wins` under `history`. A preview that expired answers 410, an unknown or replaced one 404. Commit removes the preview before writing and restores it if the write fails (503). Previews are lost on restart. The page `/import` is not linked from the dashboard header yet (that file belongs to step 08).
+
 ## Storage
 
 Ordered, append-only files in `db/migrations/`, applied by `src/server/db/migrate.ts` under `pg_advisory_lock` and recorded in `schema_migrations (name, checksum, applied_at)`. The checksum is a SHA-256 of the file with normalized line endings; an applied file that changed is an error. A file starting with `-- no-transaction` is split on lines reading `-- statement` and each part is sent alone (continuous aggregates cannot be created in a transaction block); such files use `IF NOT EXISTS` so a half-applied file can run again.

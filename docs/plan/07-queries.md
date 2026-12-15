@@ -47,3 +47,7 @@ export function getUnpricedModels(range: Range): Promise<Report<{ model: string 
 ## Out of scope
 
 Spike detection and other MCP-only reports (09), and any UI.
+
+## Change after step 02 (decided on main)
+
+`spend_1d` is not real-time (verified in step 02, recorded in `docs/TECH-REFERENCE.md`). Read whole hours from `spend_1h` as planned, and do not use `spend_1d` for any range that may include unrefreshed buckets. If a query uses `spend_1d` at all, it covers only whole days that are fully refreshed, and the rest comes from `spend_1h` and raw rows.

@@ -48,3 +48,7 @@ export function refreshPending(now: Date): Promise<{ refreshed: boolean }>;
 ## Out of scope
 
 Parsing, pricing, and scheduling the refresh.
+
+## Change after step 02 (decided on main)
+
+Step 02 verified on TimescaleDB 2.32.3 that `spend_1m` and `spend_1h` include rows written after a refresh, but `spend_1d` does not: it returns nothing for them until it is refreshed. So "a row written into the current bucket after a refresh is still counted" holds for `spend_1m` and `spend_1h` only. Do not test it against `spend_1d`, and refresh `spend_1d` after every write batch as task 4 already says.

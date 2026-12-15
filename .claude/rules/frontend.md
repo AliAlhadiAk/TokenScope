@@ -41,3 +41,9 @@ The UI is a local analytics tool. Its job is to show spend honestly, not impress
 ## Tests
 
 - Component tests cover: unpriced renders as `n/a` not `$0`, coverage text appears beside dollars, source switch resets state, empty and error states.
+
+## Implemented (step 08)
+
+- Source and range pickers are plain links and a GET form (no script needed); `/?source=&range=` or `from`/`to` (ISO UTC) or `fromDay`/`toDay` (inclusive UTC days). Invalid values fall back to `claude-local` and `7d`.
+- Panels are async Server Components in `src/app/page.tsx` (components cannot import server modules). Each catches its own query failure and renders `PanelError` with a retry.
+- The status line expects `GET /api/ingestion/status` to return `{ data: { lastScanAt?: string | null, refreshPending?: boolean } }`; anything else shows "Collector status unavailable".

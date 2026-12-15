@@ -38,6 +38,6 @@ export async function commitPreview(store: PreviewStore, id: string, options: Wr
   } catch (error) {
     store.restore(preview);
     log.error("import.write_failed", { errorCode: "write_failed", reason: error instanceof Error ? error.constructor.name : "non-error" });
-    throw new ApiError("unavailable", "The import could not be saved. Nothing was stored; try again in a moment.");
+    throw new ApiError("unavailable", "The import could not be saved. Some rows may already be saved. Try again in a moment: rows that are already stored are skipped, so retrying is safe.");
   }
 }

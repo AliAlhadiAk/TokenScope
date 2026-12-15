@@ -89,3 +89,18 @@ describe("readUpload", () => {
     expect(JSON.stringify(rows)).not.toContain("synthetic answer");
   });
 });
+
+describe("readUpload concurrency", () => {
+  it("refuses a third parse while two are still reading, then recovers", async () => {
+    const stalled = (): Request => {
+      const body = new ReadableStream<Uint8Array>({ start() {} });
+      return new Request(URL_, { method: "POST", headers: { "content-type": "application/x-ndjson" }, body, duplex: "half" } as RequestInit);
+    };
+    const first = readUpload(stalled(), NOW);
+    const second = readUpload(stalled(), NOW);
+    first.catch(() => undefined);
+    second.catch(() => undefined);
+
+    expect((await failure(upload(jsonl([line("r1")])))).code).toBe("rate_limited");
+  });
+});

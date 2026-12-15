@@ -13,6 +13,9 @@ import { IMPORT_CONTENT_TYPE, MAX_IMPORT_BYTES, MAX_IMPORT_RECORDS } from "./lim
 import type { ModelCount, PreviewSummary } from "./store";
 
 const MAX_MODELS_LISTED = 50;
+/** Each parse can hold up to 10 MiB of rows; more at once is refused so memory stays bounded. */
+export const MAX_CONCURRENT_PARSES = 2;
+let activeParses = 0;
 const NEWLINE = Buffer.from("\n");
 
 const TOO_BIG = "This file is over 10 MB. The collector can read larger sessions.";
@@ -111,8 +114,16 @@ export async function readUpload(request: Request, now: Date): Promise<ParsedUpl
   const declared = Number(request.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > MAX_IMPORT_BYTES) throw new ApiError("payload_too_large", TOO_BIG);
 
+  if (activeParses >= MAX_CONCURRENT_PARSES) {
+    throw new ApiError("rate_limited", "Another file is being read. Wait a moment and try again.");
+  }
   const upload = new Upload(now);
-  if (request.body) await streamLines(request.body, upload);
+  activeParses += 1;
+  try {
+    if (request.body) await streamLines(request.body, upload);
+  } finally {
+    activeParses -= 1;
+  }
 
   const writable = upload.rows.filter(isWritable);
   upload.skipped.unwritable = upload.rows.length - writable.length;

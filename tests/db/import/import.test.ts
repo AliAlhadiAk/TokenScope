@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { assistantLine, jsonl } from "@/../fixtures/transcripts/lines";
 import { ApiError } from "@/server/api/errors";
 import { migrate } from "@/server/db/migrate";
+import { MAX_BATCH_ROWS } from "@/server/db/writer/usage";
 import { commitPreview } from "@/server/ingestion/import/commit";
 import { readUpload } from "@/server/ingestion/import/read-upload";
 import { createPreviewStore } from "@/server/ingestion/import/store";
@@ -26,14 +27,15 @@ async function stage(store: PreviewStore, lines: string[]): Promise<string> {
 }
 
 /** A pool whose transactions fail at COMMIT, after the rows were written inside them. */
-function failingCommit(pool: Pool): Pool {
+function failingCommit(pool: Pool, failOn = 1): Pool {
+  let commits = 0;
   return {
     connect: async (): Promise<PoolClient> => {
       const client = await pool.connect();
       const wrapped = Object.create(client) as PoolClient;
       const query = client.query.bind(client) as (...args: unknown[]) => unknown;
       Object.assign(wrapped, {
-        query: (...args: unknown[]) => (args[0] === "COMMIT" ? Promise.reject(new Error("commit failed")) : query(...args)),
+        query: (...args: unknown[]) => (args[0] === "COMMIT" && ++commits === failOn ? Promise.reject(new Error("commit failed")) : query(...args)),
       });
       return wrapped;
     },
@@ -112,5 +114,28 @@ describe("import commit", () => {
 
     await expect(commitPreview(store, id, { pool })).rejects.toMatchObject({ code: "preview_expired" });
     await expect(commitPreview(store, crypto.randomUUID(), { pool })).rejects.toMatchObject({ code: "not_found" });
+  });
+});
+
+describe("import commit across write parts", () => {
+  it("reports possible partial storage, restores the preview, and a retry stores the rest once", async () => {
+    const database = await openTestDatabase();
+    try {
+      await migrate({ pool: database.pool });
+      const store = createPreviewStore();
+      const total = MAX_BATCH_ROWS + 500;
+      const id = await stage(store, Array.from({ length: total }, (_, index) => line(`p${index}`)));
+      const count = async (): Promise<number> => Number((await database.pool.query<{ n: string }>("SELECT count(*) AS n FROM api_requests")).rows[0]?.n);
+
+      const failure = await commitPreview(store, id, { pool: failingCommit(database.pool, 2) }).catch((error: unknown) => error);
+      expect(failure).toMatchObject({ code: "unavailable", message: expect.stringContaining("Some rows may already be saved") as unknown });
+      expect(await count()).toBe(MAX_BATCH_ROWS);
+
+      const retry = await commitPreview(store, id, { pool: database.pool });
+      expect(retry.data).toEqual({ inserted: 500, alreadyKnown: MAX_BATCH_ROWS });
+      expect(await count()).toBe(total);
+    } finally {
+      await database.close();
+    }
   });
 });

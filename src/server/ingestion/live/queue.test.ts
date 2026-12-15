@@ -33,8 +33,9 @@ describe("live queue", () => {
 
   it("starts no further write once halted after the shutdown timeout", async () => {
     enqueue(rows(2_500));
-    write.mockImplementationOnce(async () => {
+    write.mockImplementationOnce(() => {
       haltDrain();
+      return Promise.resolve({});
     });
     await drain();
     expect(write).toHaveBeenCalledTimes(1);

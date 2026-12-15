@@ -95,10 +95,12 @@ Rollups (continuous aggregates): `spend_1m` and `spend_1h` over `api_requests`; 
 
 | Tool | Purpose |
 | --- | --- |
-| `get_spend_breakdown` | Spend by model/dimension for a source and range |
-| `get_daily_spend` | Daily series for a source and range |
-| `find_spend_spikes` | Days or hours that exceed a baseline |
-| `run_report` | Named fixed reports with validated parameters |
+| `get_spend_breakdown` | Totals per model for a source and range, costliest first (`limit`, default 50) |
+| `get_daily_spend` | Totals per UTC day for a source and range |
+| `find_spend_spikes` | Hour or day buckets above `threshold` (1.5 to 10, default 3) times the median priced-cost bucket; needs 5 such buckets |
+| `run_report` | `unpriced_models`, `token_mix` or `busiest_hours` |
+
+`source`, `from` and `to` are required; inputs are strict (unknown keys are errors). The endpoint is stateless (no sessions): POST only, GET and DELETE return 405, body capped at 256 KiB. Results are cut at 500 rows and say so (`truncated`). Tool failures are `isError` results with the stable codes (`invalid_request`, `unavailable` for a timeout, `internal`).
 
 Every response includes source, exact time bounds, and priced/unpriced coverage. Reports use fixed SQL, a read-only transaction, a 5-second statement timeout, and a row cap. Parameters are validated; nothing is interpolated into SQL.
 

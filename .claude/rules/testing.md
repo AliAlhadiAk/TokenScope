@@ -9,7 +9,7 @@ paths:
 
 # Testing rules
 
-- **Run tests so they exit.** `npx vitest run` (all) or `npx vitest run path/to/file.test.ts` (one file). Never bare `vitest` or a watch script: it hangs the session. The `test` script in `package.json` must be `vitest run`; watch mode is a separate `test:watch` script for humans. A hook blocks bare `npx vitest`.
+- **Run tests so they exit.** `npx vitest run` (all) or `npx vitest run path/to/file.test.ts` (one file). Never bare `vitest` or a watch script: it hangs the session. The `test` script in `package.json` must be `vitest run`; there is no watch script. A hook blocks bare `npx vitest`.
 - Update or add tests in the same change as the code. Delete tests made obsolete by the change; do not leave them skipped.
 - Structure: Arrange/Act/Assert with blank lines, no `// Arrange` comments. Names state behavior (`it('keeps the larger token total when snapshots grow')`).
 - Layout: unit tests co-located as `*.test.ts` beside the module; database and end-to-end tests under `tests/`; factories under `tests/factories/` that build synthetic records with partial overrides.

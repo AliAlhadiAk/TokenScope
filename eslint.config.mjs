@@ -131,6 +131,13 @@ const eslintConfig = defineConfig([
     rules: { "no-restricted-imports": restrictImports(deepRelative, driverOutsideDb, serverFromClient) },
   },
   {
+    // page.tsx and layout.tsx are server components by default, so they may import server code.
+    // Any other component file under src/app can be a client component; the build backs this up.
+    files: ["src/app/**/*.tsx"],
+    ignores: [...TEST_FILES, "src/app/**/page.tsx", "src/app/**/layout.tsx"],
+    rules: { "no-restricted-imports": restrictImports(deepRelative, driverOutsideDb, serverFromClient) },
+  },
+  {
     files: ["src/server/**/*.ts"],
     ignores: TEST_FILES,
     rules: {

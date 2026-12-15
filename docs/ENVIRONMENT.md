@@ -55,7 +55,7 @@ Single reference for configuration. `.env.example` mirrors this with placeholder
 | `pnpm env:init` | A person runs this once: writes `.env` from `.env.example` with a random database password. Refuses if `.env` exists |
 | `pnpm db:migrate` | Apply `db/migrations` to `DATABASE_URL` (or the `TOKENSCOPE_DB_*` values) |
 | `pnpm test:db` | Schema tests against a disposable TimescaleDB container (needs Docker; no volume left behind) |
-| `pnpm verify:ingestion` | Deterministic ingestion checks against a disposable database (planned) |
+| `pnpm verify:ingestion` | Runs the ten ingestion scenarios against its own disposable TimescaleDB container (Docker required) with synthetic fixtures; one line per scenario, nonzero exit on any failure |
 | `pnpm stack:up` | `docker compose up -d --build` (database only until step 12) |
 | `pnpm stack:down` | `docker compose stop`. Never removes volumes (planned) |
 

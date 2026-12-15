@@ -12,7 +12,8 @@ Use these words exactly. If code, docs, and UI use different words for the same 
 | **Request** | One model API call (one row in `api_requests`). Not a conversation turn, not a session, not a line in a file. |
 | **Session** | One Claude Code conversation. Many requests. A session file's line count is not a request count. |
 | **Snapshot** | One of several partial/growing usage records written for the same request while it streams. Merged, never summed. |
-| **Event key** | Hash of request (or fallback message) identity within a source. With `source`, it is the identity of a request. |
+| **Event key** | Hash of request (or fallback message) identity within a source. With `source`, it is the identity of a request. The session id is not part of it. |
+| **Skip reason** | Why a line was not stored: `invalid-json`, `not-usage`, `no-identity`, `bad-timestamp`, `bad-tokens`, `too-long`. Counted, never stored. |
 | **Replay protection** | `request_keys(source, event_key)`; claiming a key that already exists means the request is already stored. |
 | **Claim** | Inserting a key into `request_keys`. Only claimed rows are written. |
 | **Checkpoint** | Persisted byte offset and size for one session file (hashed identity), so the collector resumes after restart. |

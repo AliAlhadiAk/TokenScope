@@ -130,12 +130,36 @@ describe("POST /v1/logs", () => {
     expect(body.data.live).toEqual({ source: "live", depth: 1, capacity: QUEUE_CAPACITY, refusedBatches: 0 });
   });
 
-  it("answers 413, not a retryable 503, for an export larger than the queue could ever hold", async () => {
-    const events = Array.from({ length: QUEUE_CAPACITY + 1 }, (_, i) => requestEvent({ requestId: `req_big_${i}` }));
-    const response = await post(exportOf(...events));
+  function minimalExport(count: number): string {
+    const attr = (key: string, value: Record<string, string>) => ({ key, value });
+    const events = Array.from({ length: count }, (_, i) => ({
+      timeUnixNano: "1768478400000000000",
+      attributes: [
+        attr("event.name", { stringValue: "api_request" }),
+        attr("request_id", { stringValue: `req_min_${i}` }),
+        attr("input_tokens", { intValue: "1" }),
+        attr("output_tokens", { intValue: "1" }),
+      ],
+    }));
+    return JSON.stringify(exportOf(...events));
+  }
+
+  it("answers 413, not a retryable 503, for more events than the queue could ever hold", async () => {
+    const body = minimalExport(QUEUE_CAPACITY + 1);
+    expect(body.length).toBeLessThan(MAX_LOGS_BODY_BYTES);
+
+    const response = await post(body);
+
     expect(response.status).toBe(413);
     expect(response.headers.get("retry-after")).toBeNull();
     expect(queueStatus()).toMatchObject({ depth: 0, refusedBatches: 0 });
+  });
+
+  it("accepts exactly the queue capacity on an empty queue", async () => {
+    const response = await post(minimalExport(QUEUE_CAPACITY));
+
+    expect(response.status).toBe(200);
+    expect(queueStatus().depth).toBe(QUEUE_CAPACITY);
   });
 
   it("keeps exactly one row and one key when a write fails after the keys were claimed", async () => {

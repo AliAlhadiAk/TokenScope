@@ -3,7 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { log } from "@/server/log";
 
-import { closeQueue, drain, reopenQueue } from "./queue";
+import { closeQueue, drain, haltDrain, reopenQueue } from "./queue";
 
 export const DRAIN_INTERVAL_MS = 1_000;
 export const MAX_DRAIN_BACKOFF_MS = 30_000;
@@ -67,5 +67,6 @@ export async function stopLiveDrain(timeoutMs: number = SHUTDOWN_DRAIN_MS): Prom
   const timeout = delay(timeoutMs, "timeout", { signal: timer.signal }).catch(() => "aborted");
   const result = await Promise.race([drainOnce().then((good) => (good ? "drained" : "failed")), timeout]);
   timer.abort();
+  if (result !== "drained") haltDrain();
   if (result !== "drained") log.warn("live.shutdown_undrained", { source: "live", reason: result });
 }

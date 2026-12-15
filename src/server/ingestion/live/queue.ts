@@ -11,6 +11,8 @@ type QueueState = {
   rows: UsageRow[];
   refusedBatches: number;
   closed: boolean;
+  /** Set after the shutdown timeout: no new write may start, so none opens a pool after it closes. */
+  halted: boolean;
   draining: Promise<void> | null;
 };
 
@@ -22,7 +24,7 @@ type StateHolder = { [STATE_KEY]?: QueueState };
 
 function state(): QueueState {
   const holder = globalThis as StateHolder;
-  holder[STATE_KEY] ??= { rows: [], refusedBatches: 0, closed: false, draining: null };
+  holder[STATE_KEY] ??= { rows: [], refusedBatches: 0, closed: false, halted: false, draining: null };
   return holder[STATE_KEY];
 }
 
@@ -43,7 +45,7 @@ export function enqueue(rows: UsageRow[]): boolean {
 
 async function drainAll(options: WriteOptions): Promise<void> {
   const queue = state();
-  while (queue.rows.length > 0) {
+  while (queue.rows.length > 0 && !queue.halted) {
     const batch = queue.rows.slice(0, DRAIN_BATCH_ROWS);
     await writeUsage(batch, "first-wins", options);
     // Removed only after the commit; a failure leaves the batch at the front for the retry.
@@ -70,7 +72,14 @@ export function closeQueue(): void {
 
 /** Allows batches again after `closeQueue`. */
 export function reopenQueue(): void {
-  state().closed = false;
+  const queue = state();
+  queue.closed = false;
+  queue.halted = false;
+}
+
+/** Stops a running drain after its current batch; rows left in the queue are lost. */
+export function haltDrain(): void {
+  state().halted = true;
 }
 
 /** @returns Depth, capacity and the number of refused batches since start. */
@@ -85,4 +94,5 @@ export function resetQueue(): void {
   queue.rows = [];
   queue.refusedBatches = 0;
   queue.closed = false;
+  queue.halted = false;
 }

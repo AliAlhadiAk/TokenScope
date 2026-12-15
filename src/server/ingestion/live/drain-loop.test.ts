@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const drainMock = vi.hoisted(() => vi.fn<() => Promise<void>>());
 const closeMock = vi.hoisted(() => vi.fn<() => void>());
-vi.mock("@/server/ingestion/live/queue", () => ({ drain: drainMock, closeQueue: closeMock, reopenQueue: vi.fn() }));
+const haltMock = vi.hoisted(() => vi.fn<() => void>());
+vi.mock("@/server/ingestion/live/queue", () => ({ drain: drainMock, haltDrain: haltMock, closeQueue: closeMock, reopenQueue: vi.fn() }));
 
 import { DRAIN_INTERVAL_MS, MAX_DRAIN_BACKOFF_MS, nextDrainDelayMs, startLiveDrain, stopLiveDrain } from "@/server/ingestion/live/drain-loop";
 
@@ -13,6 +14,7 @@ describe("live drain loop", () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     drainMock.mockReset().mockResolvedValue(undefined);
     closeMock.mockReset();
+    haltMock.mockReset();
   });
 
   it("backs off after failures and stays within the cap", () => {
@@ -45,5 +47,6 @@ describe("live drain loop", () => {
     drainMock.mockReturnValue(new Promise(() => undefined));
     await stopLiveDrain(20);
     expect(drainMock).toHaveBeenCalled();
+    expect(haltMock).toHaveBeenCalledTimes(1);
   });
 });

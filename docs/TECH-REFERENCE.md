@@ -24,7 +24,7 @@ Versions pinned for this project (fill in at scaffold time; never `latest`):
 
 `pnpm peers check` reports an unmet `eslint` peer: `eslint-plugin-import`, `eslint-plugin-jsx-a11y` and `eslint-plugin-react` (pulled in by `eslint-config-next` 16.5.1) declare ESLint up to 9, and the project uses ESLint 10. Lint runs clean with zero warnings, so this is accepted until `eslint-config-next` widens its ranges.
 
-pnpm 11 blocks dependency build scripts by default. `pnpm-workspace.yaml` sets `allowBuilds: esbuild: false`: esbuild ships its binary as a platform optional dependency, so its postinstall is not needed.
+pnpm 11 blocks dependency build scripts by default. `pnpm-workspace.yaml` sets `allowBuilds: esbuild: false`: esbuild ships its binary as a platform optional dependency, so its postinstall is not needed (verified: `pnpm tsx --version` and `pnpm install --frozen-lockfile` both succeed).
 
 ## 1. Claude Code as a data producer
 

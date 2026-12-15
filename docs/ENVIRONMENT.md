@@ -62,5 +62,6 @@ Package manager: pnpm (see DECISIONS D9).
 ## Rules for changing configuration
 
 - Adding a variable: add it here, in `.env.example`, and in the Zod schema in `src/server/env.ts` in the same change.
+- `getEnv()` requires `DATABASE_URL` and throws without it, so call it lazily at runtime (a request, a worker start), never at module load or build time: `next build` runs without the variable.
 - A variable that holds a secret is never printed, never in an error message, never in a client bundle, never in a test snapshot.
 - Defaults must be safe: loopback, collector off, no credentials.

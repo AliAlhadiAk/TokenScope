@@ -2,7 +2,10 @@ import "server-only";
 
 import type { Source } from "@/lib/contracts";
 
-/** Closed key set: a path, body, or identifier does not typecheck. */
+/**
+ * Closed key set: a path, body, or identifier does not typecheck.
+ * `reason` and `errorCode` must be short stable codes, never paths or messages.
+ */
 export type LogFields = {
   source?: Source;
   errorCode?: string;

@@ -11,7 +11,6 @@
     "test": "vitest run",
     "step": "node scripts/step.mjs",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
-    "test:watch": "vitest",
     "test:db": "vitest run -c vitest.db.config.mts",
     "db:migrate": "tsx --conditions=react-server scripts/db-migrate.ts",
     "env:init": "node scripts/env-init.mjs",

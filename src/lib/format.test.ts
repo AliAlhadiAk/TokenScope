@@ -16,6 +16,13 @@ describe("formatMicrodollars", () => {
     expect(formatMicrodollars(1)).toBe("~$0.000001");
   });
 
+  it("rejects negative, fractional, and unsafe amounts", () => {
+    expect(() => formatMicrodollars(-1)).toThrow(RangeError);
+    expect(() => formatMicrodollars(1.5)).toThrow(RangeError);
+    expect(() => formatMicrodollars(Number.MAX_SAFE_INTEGER + 1)).toThrow(RangeError);
+    expect(() => formatMicrodollars(Number.NaN)).toThrow(RangeError);
+  });
+
   it("formats dollars with two decimals", () => {
     expect(formatMicrodollars(12_340_000)).toBe("~$12.34");
   });

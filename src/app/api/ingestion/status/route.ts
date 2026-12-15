@@ -8,5 +8,5 @@ export const dynamic = "force-dynamic";
 
 export const GET = route(async () => {
   const status = await readIngestionStatus(getEnv().LocalUsage__Enabled);
-  return ok(status.context, { ...status.data, live: queueStatus() });
+  return ok(status.context, { ...status.data, live: { source: "live" as const, ...queueStatus() } });
 });

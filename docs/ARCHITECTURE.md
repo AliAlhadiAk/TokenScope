@@ -25,7 +25,7 @@ Manual JSONL       → preview → import (first write wins) ──────�
 The first three can overlap. **There is no cross-source deduplication and totals are never combined.**
 
 ### Live (OTLP)
-Start Claude Code with a settings file that points its OTLP/HTTP JSON exporter at `http://localhost:5299/v1/logs`. Parse request events, keep allowlisted fields, enqueue. The queue is bounded; on overflow respond with a retryable status. A single batch writer drains it using binary `COPY`.
+Start Claude Code with a settings file that points its OTLP/HTTP JSON exporter at `http://localhost:5299/v1/logs`. Parse request events, keep allowlisted fields, enqueue. The queue is bounded; on overflow respond with a retryable status. A single batch writer drains it using binary `COPY`, up to 1,000 rows at least once a second, retrying with backoff after a database failure. Events in memory are lost on a crash. On `SIGTERM` the workers refuse new events and drain for up to 10 seconds, but Next 16 installs its own `SIGTERM` handler that exits with 143 first, so queued live events can be lost on shutdown until step 12 sets `NEXT_MANUAL_SIG_HANDLE` and exits explicitly after `stopWorkers`.
 
 ### Local collector
 - Default folder: `%USERPROFILE%\.claude\projects` (Windows) or `~/.claude/projects` (Unix). Override with `TOKENSCOPE_CLAUDE_PROJECTS`.

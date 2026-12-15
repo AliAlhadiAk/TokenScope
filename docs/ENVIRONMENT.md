@@ -31,6 +31,15 @@ Single reference for configuration. `.env.example` mirrors this with placeholder
 | `TOKENSCOPE_PUBLISHED_LOOPBACK` | app | set by compose | Tells the bind guard the host publish is loopback, so an in-container `0.0.0.0` bind is acceptable |
 | `NODE_ENV` | Next.js | `production` in the image | |
 
+## Claude Code telemetry (set in Claude Code, not in TokenScope)
+
+| Variable | Value | Notes |
+| --- | --- | --- |
+| `CLAUDE_CODE_ENABLE_TELEMETRY` | `1` | Turns telemetry on |
+| `OTEL_LOGS_EXPORTER` | `otlp` | |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/json` | Required: `http://` endpoints default to protobuf, which `/v1/logs` refuses |
+| `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | `http://127.0.0.1:5299/v1/logs` | `POST /v1/logs`: JSON, at most 4 MiB, no compression. 200 `{}`; 503 with `Retry-After` when the queue is full |
+
 ## Paths
 
 | Path | Purpose | Rule |

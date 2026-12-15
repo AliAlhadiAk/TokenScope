@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Pool } from "pg";
 import { NextRequest } from "next/server";
@@ -10,7 +10,7 @@ import { migrate } from "@/server/db/migrate";
 import { QUEUE_CAPACITY, drain, enqueue, queueStatus, resetQueue } from "@/server/ingestion/live/queue";
 import { proxy } from "@/proxy";
 
-import { exportOf, otherEvent, requestEvent, SYNTHETIC_EMAIL, SYNTHETIC_PROMPT } from "@/../fixtures/otlp/exports";
+import { exportOf, otherEvent, requestEvent, SYNTHETIC_ACCOUNT, SYNTHETIC_EMAIL, SYNTHETIC_PROMPT } from "@/../fixtures/otlp/exports";
 import { makeUsageRow } from "@/../tests/factories/usage";
 import { openTestDatabase } from "@/../tests/harness/test-pool";
 
@@ -125,8 +125,65 @@ describe("POST /v1/logs", () => {
   it("reports queue depth, capacity and refused batches in the status", async () => {
     await post(exportOf(requestEvent()));
     const body = (await (await getStatus(new Request("http://localhost:5299/api/ingestion/status"))).json()) as {
-      data: { live: { depth: number; capacity: number; refusedBatches: number } };
+      data: { live: { source: string; depth: number; capacity: number; refusedBatches: number } };
     };
-    expect(body.data.live).toEqual({ depth: 1, capacity: QUEUE_CAPACITY, refusedBatches: 0 });
+    expect(body.data.live).toEqual({ source: "live", depth: 1, capacity: QUEUE_CAPACITY, refusedBatches: 0 });
+  });
+
+  it("answers 413, not a retryable 503, for an export larger than the queue could ever hold", async () => {
+    const events = Array.from({ length: QUEUE_CAPACITY + 1 }, (_, i) => requestEvent({ requestId: `req_big_${i}` }));
+    const response = await post(exportOf(...events));
+    expect(response.status).toBe(413);
+    expect(response.headers.get("retry-after")).toBeNull();
+    expect(queueStatus()).toMatchObject({ depth: 0, refusedBatches: 0 });
+  });
+
+  it("keeps exactly one row and one key when a write fails after the keys were claimed", async () => {
+    await post(exportOf(requestEvent()));
+    const failing = {
+      connect: async () => {
+        const client = await pool.connect();
+        const holder = client as unknown as { query: (...args: unknown[]) => unknown };
+        const original = holder.query;
+        const query = original.bind(client);
+        const release = client.release.bind(client);
+        // The pooled client is reused, so the patch must come off when it is released.
+        client.release = (error?: boolean | Error) => {
+          holder.query = original;
+          release(error);
+        };
+        holder.query = (...args: unknown[]) => {
+          if (typeof args[0] !== "string") throw new Error("copy failed");
+          return query(...args);
+        };
+        return client;
+      },
+    } as unknown as Pool;
+    await expect(drain({ pool: failing })).rejects.toThrow("copy failed");
+    const none = await pool.query<{ n: number }>("SELECT count(*)::int AS n FROM request_keys");
+    expect(none.rows[0]?.n).toBe(0);
+    expect(queueStatus().depth).toBe(1);
+
+    await drain({ pool });
+    await drain({ pool });
+
+    const keys = await pool.query<{ n: number }>("SELECT count(*)::int AS n FROM request_keys");
+    expect(keys.rows[0]?.n).toBe(1);
+    expect(await rows()).toHaveLength(1);
+  });
+
+  it("writes no identifying text to the logs while handling a request", async () => {
+    const lines: string[] = [];
+    for (const method of ["log", "error", "warn"] as const) {
+      vi.spyOn(console, method).mockImplementation((...args: unknown[]) => void lines.push(args.map(String).join(" ")));
+    }
+    await post(exportOf(requestEvent(), otherEvent()));
+    await drain({ pool });
+    const output = lines.join("\n");
+    expect(output).toContain("live.logs_received");
+    for (const secret of [SYNTHETIC_EMAIL, SYNTHETIC_ACCOUNT, SYNTHETIC_PROMPT, "synthetic-session-1", "req_synthetic_0001"]) {
+      expect(output).not.toContain(secret);
+    }
+    vi.restoreAllMocks();
   });
 });

@@ -10,10 +10,12 @@ const mocks = vi.hoisted(() => ({
   delay: vi.fn<(ms: number, value?: unknown, options?: { signal?: AbortSignal }) => Promise<unknown>>(),
   realDelay: null as null | ((ms: number, value?: unknown, options?: { signal?: AbortSignal }) => Promise<unknown>),
   enabled: true,
+  closeQueue: vi.fn<() => void>(),
   startLiveDrain: vi.fn<() => void>(),
   stopLiveDrain: vi.fn<() => Promise<void>>(),
 }));
 
+vi.mock("@/server/ingestion/live/queue", () => ({ closeQueue: mocks.closeQueue }));
 vi.mock("@/server/ingestion/live/drain-loop", () => ({
   startLiveDrain: mocks.startLiveDrain,
   stopLiveDrain: mocks.stopLiveDrain,
@@ -52,6 +54,7 @@ describe("workers", () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined);
     errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     mocks.enabled = true;
+    mocks.closeQueue.mockReset();
     mocks.startLiveDrain.mockReset();
     mocks.stopLiveDrain.mockReset().mockResolvedValue(undefined);
     mocks.scanOnce.mockReset().mockResolvedValue({});
@@ -73,6 +76,22 @@ describe("workers", () => {
     expect(mocks.stopLiveDrain).toHaveBeenCalledTimes(1);
     const drained = mocks.stopLiveDrain.mock.invocationCallOrder[0] ?? 0;
     expect(drained).toBeLessThan(mocks.closePool.mock.invocationCallOrder[0] ?? 0);
+  });
+
+  it("closes the queue first and drains the live queue while the collector is still stopping", async () => {
+    let finishScan: () => void = () => undefined;
+    mocks.scanOnce.mockImplementationOnce(() => new Promise((resolve) => (finishScan = () => resolve({}))));
+    startWorkers();
+    await until(() => mocks.scanOnce.mock.calls.length > 0);
+
+    const stopping = stopWorkers();
+    await until(() => mocks.stopLiveDrain.mock.calls.length > 0);
+    expect(mocks.closeQueue.mock.invocationCallOrder[0]).toBeLessThan(mocks.stopLiveDrain.mock.invocationCallOrder[0] ?? 0);
+    expect(mocks.closePool).not.toHaveBeenCalled();
+
+    finishScan();
+    await stopping;
+    expect(mocks.closePool).toHaveBeenCalledTimes(1);
   });
 
   it("starts one loop when called twice", async () => {

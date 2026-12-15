@@ -1,6 +1,6 @@
 import { ApiError, route } from "@/server/api/respond";
 import { readBody } from "@/server/api/body";
-import { enqueue } from "@/server/ingestion/live/queue";
+import { QUEUE_CAPACITY, enqueue } from "@/server/ingestion/live/queue";
 import { toUsageRow } from "@/server/ingestion/to-usage-row";
 import { parseOtlpLogs } from "@/server/ingestion/parsers/otlp";
 import { log } from "@/server/log";
@@ -26,6 +26,9 @@ export const POST = route(async (request) => {
   }
   const bytes = await readBody(request, { maxBytes: MAX_LOGS_BODY_BYTES, contentType: "application/json" });
   const { records } = parseOtlpLogs(parseJson(bytes), new Date());
+  if (records.length > QUEUE_CAPACITY) {
+    throw new ApiError("payload_too_large", "Export has more events than the queue can ever hold; send smaller batches");
+  }
   if (records.length > 0 && !enqueue(records.map((record) => toUsageRow(record, "live")))) {
     throw new ApiError("unavailable", "Ingest queue is full, retry later");
   }

@@ -30,6 +30,17 @@ describe("live drain loop", () => {
     expect(drainMock.mock.calls.length).toBeGreaterThan(before);
   });
 
+  it("logs a failed drain by code only, never the error text", async () => {
+    const lines: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => void lines.push(args.map(String).join(" ")));
+    drainMock.mockRejectedValue(Object.assign(new Error("synthetic.person@example.invalid req_synthetic_0001"), { code: "ECONNREFUSED" }));
+    await stopLiveDrain(1_000);
+    const output = lines.join("\n");
+    expect(output).toContain("ECONNREFUSED");
+    expect(output).not.toContain("synthetic.person");
+    expect(output).not.toContain("req_synthetic_0001");
+  });
+
   it("gives up after the timeout when the database does not answer", async () => {
     drainMock.mockReturnValue(new Promise(() => undefined));
     await stopLiveDrain(20);

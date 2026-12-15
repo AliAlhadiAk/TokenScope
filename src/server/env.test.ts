@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getEnv } from "@/server/env";
+import { getEnv, getNetworkEnv } from "@/server/env";
 
 const VALID_URL = "postgres://127.0.0.1:55432/db";
 const SECRET_MARKER = "marker-value-1234";
@@ -48,5 +48,18 @@ describe("getEnv", () => {
 
     expect(env.LocalUsage__Enabled).toBe(true);
     expect(env.TOKENSCOPE_ALLOWED_HOSTS).toEqual(["a.example", "b.example"]);
+  });
+});
+
+describe("getNetworkEnv", () => {
+  it("needs no DATABASE_URL and keeps an unset HOSTNAME undefined", () => {
+    const env = getNetworkEnv({});
+
+    expect(env.HOSTNAME).toBeUndefined();
+    expect(env.TOKENSCOPE_PORT).toBe(5299);
+  });
+
+  it("names a bad port without printing its value", () => {
+    expect(() => getNetworkEnv({ TOKENSCOPE_PORT: "marker-value-1234" })).toThrow(/TOKENSCOPE_PORT/);
   });
 });

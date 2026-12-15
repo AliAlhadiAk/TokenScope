@@ -36,3 +36,16 @@ export function requireSameOrigin(request: Request): void {
   }
   throw new ApiError("forbidden", "Origin not allowed");
 }
+
+const HAS_PORT = /:\d+$/;
+
+/**
+ * Builds the Host allowlist. The port is the one clients see (the published port), not the
+ * in-container `PORT`. An entry that carries its own port keeps it.
+ */
+export function buildAllowlist(hosts: readonly string[], publishedPort: number): string[] {
+  return hosts.map((host) => {
+    const lower = host.toLowerCase();
+    return HAS_PORT.test(lower) ? lower : `${lower}:${publishedPort}`;
+  });
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkRequest, requireSameOrigin } from "@/server/security/request-guard";
+import { buildAllowlist, checkRequest, requireSameOrigin } from "@/server/security/request-guard";
 
 const ALLOWED = ["localhost:5299", "127.0.0.1:5299", "[::1]:5299"];
 
@@ -40,5 +40,19 @@ describe("requireSameOrigin", () => {
     expect(() => requireSameOrigin(req({ host: "localhost:5299" }))).toThrow();
     expect(() => requireSameOrigin(req({ host: "localhost:5299", origin: "null" }))).toThrow();
     expect(() => requireSameOrigin(req({ host: "localhost:5299", origin: "http://127.0.0.1:5299" }))).toThrow();
+  });
+});
+
+describe("buildAllowlist", () => {
+  it("uses the published port, which can differ from the in-container PORT", () => {
+    const list = buildAllowlist(["localhost", "[::1]"], 5299);
+
+    expect(list).toEqual(["localhost:5299", "[::1]:5299"]);
+    expect(checkRequest(req({ host: "localhost:8080" }), list)).toBe("bad-host");
+    expect(checkRequest(req({ host: "localhost:5299" }), list)).toBe("ok");
+  });
+
+  it("keeps a port an entry carries and lowercases", () => {
+    expect(buildAllowlist(["Gateway.Test:8443"], 5299)).toEqual(["gateway.test:8443"]);
   });
 });

@@ -118,7 +118,9 @@
         "src/app/api/summary/**",
         "src/app/api/series/**",
         "src/app/api/models/**",
-        "tests/db/queries/**"
+        "tests/db/queries/**",
+        "src/server/db/read.ts",
+        "tests/db/schema/read.test.ts"
       ],
       "verify": ["pnpm test:db"],
       "status": "todo"

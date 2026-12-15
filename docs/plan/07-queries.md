@@ -51,3 +51,11 @@ Spike detection and other MCP-only reports (09), and any UI.
 ## Change after step 02 (decided on main)
 
 `spend_1d` is not real-time (verified in step 02, recorded in `docs/TECH-REFERENCE.md`). Read whole hours from `spend_1h` as planned, and do not use `spend_1d` for any range that may include unrefreshed buckets. If a query uses `spend_1d` at all, it covers only whole days that are fully refreshed, and the rest comes from `spend_1h` and raw rows.
+
+## Changes after review (decided on main)
+
+- Step 07 also owns `src/server/db/read.ts` and `tests/db/schema/read.test.ts`.
+- **One snapshot per report.** `withReadOnly` starts `BEGIN READ ONLY ISOLATION LEVEL REPEATABLE READ`, so the data and the coverage in `context` come from the same snapshot even when live ingest commits between statements. Add `SET LOCAL TIME ZONE 'UTC'` in the same place. Test both in `read.test.ts` (a row committed by another connection between two reads in one call is not seen by the second read; `current_setting('TimeZone')` is `UTC`).
+- **EXPLAIN test.** Resolve chunk and hypertable names from the catalog by name instead of hard-coded ids, and assert that `spend_1d` is absent from the plan.
+- **Mixed state test.** Refresh a prefix, then insert new rows after the watermark and late rows inside a refreshed hour, and compare summary and series (counts, tokens, cost, coverage) with the raw-row oracle.
+- **Bounds.** `getUnpricedModels` takes the same bounded `limit` as the breakdown.

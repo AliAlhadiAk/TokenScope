@@ -3,6 +3,7 @@ import pg from "pg";
 import type { PoolClient, PoolConfig } from "pg";
 
 import { getEnv } from "@/server/env";
+import { log } from "@/server/log";
 
 const POOL_MAX_CONNECTIONS = 10;
 const WRITE_STATEMENT_TIMEOUT_MS = 30_000;
@@ -33,7 +34,7 @@ const typeParsers = {
 
 /** Builds a bounded pool. Exported for migrations and tests that target a specific database. */
 export function createPool(connectionString: string, overrides: PoolConfig = {}): pg.Pool {
-  return new pg.Pool({
+  const created = new pg.Pool({
     connectionString,
     max: POOL_MAX_CONNECTIONS,
     statement_timeout: WRITE_STATEMENT_TIMEOUT_MS,
@@ -41,6 +42,11 @@ export function createPool(connectionString: string, overrides: PoolConfig = {})
     types: typeParsers,
     ...overrides,
   });
+  created.on("error", (error: Error & { code?: string }) => {
+    // An idle client error must not crash the process; only the short code is logged.
+    log.error("db.pool_error", { errorCode: typeof error.code === "string" ? error.code : "unknown" });
+  });
+  return created;
 }
 
 let pool: pg.Pool | undefined;

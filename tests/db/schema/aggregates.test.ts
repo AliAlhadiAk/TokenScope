@@ -87,4 +87,49 @@ describe("spend aggregates", () => {
 
     expect(result.rows).toEqual([{ request_count: 1 }]);
   });
+
+  async function totals(view: string, source: string): Promise<unknown> {
+    const result = await pool.query(
+      `SELECT sum(request_count)::bigint AS request_count, sum(input_tokens)::bigint AS input_tokens,
+              sum(priced_cost_microdollars)::bigint AS priced_cost_microdollars,
+              sum(priced_count)::bigint AS priced_count
+       FROM ${view} WHERE source = $1`,
+      [source],
+    );
+    return result.rows[0];
+  }
+
+  async function seedFreshRows(source: string): Promise<unknown> {
+    await refresh(pool);
+    await insert(pool, { source, key: "x", at: "2026-01-15T14:00:10Z", cost: 300 });
+    await insert(pool, { source, key: "y", at: "2026-01-15T14:00:20Z", cost: null });
+    const raw = await pool.query(
+      `SELECT count(*)::bigint AS request_count, sum(input_tokens)::bigint AS input_tokens,
+              sum(cost_microdollars)::bigint AS priced_cost_microdollars,
+              count(cost_microdollars)::bigint AS priced_count
+       FROM api_requests WHERE source = $1`,
+      [source],
+    );
+    return raw.rows[0];
+  }
+
+  it("reads rows inserted after a refresh through spend_1m and spend_1h without refreshing", async () => {
+    const raw = await seedFreshRows("fresh-a");
+
+    expect(await totals("spend_1m", "fresh-a")).toEqual(raw);
+    expect(await totals("spend_1h", "fresh-a")).toEqual(raw);
+  });
+
+  // Observed: spend_1d does not read rows behind its refresh watermark until it is refreshed.
+  // Query code must therefore read raw rows for any range spend_1d has not refreshed.
+  it("shows rows inserted after a refresh in spend_1d only once it is refreshed", async () => {
+    const raw = await seedFreshRows("fresh-b");
+
+    const before = await totals("spend_1d", "fresh-b");
+    await refresh(pool);
+    const after = await totals("spend_1d", "fresh-b");
+
+    expect(before).toEqual({ request_count: null, input_tokens: null, priced_cost_microdollars: null, priced_count: null });
+    expect(after).toEqual(raw);
+  });
 });

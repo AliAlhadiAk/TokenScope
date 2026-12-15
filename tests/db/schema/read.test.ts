@@ -34,7 +34,17 @@ describe("withReadOnly", () => {
       ),
     );
 
-    await expect(attempt).rejects.toThrow(/read-only|permission denied/);
+    await expect(attempt).rejects.toMatchObject({ code: "25006" });
+  });
+
+  it("gives the reader role no INSERT privilege", async () => {
+    const result = await withReadOnly((client) =>
+      client.query(
+        "SELECT has_table_privilege('tokenscope_reader', 'request_keys', 'INSERT') AS can_insert, has_table_privilege('tokenscope_reader', 'request_keys', 'SELECT') AS can_select",
+      ),
+    );
+
+    expect(result.rows[0]).toEqual({ can_insert: false, can_select: true });
   });
 
   it("cancels a statement that runs past five seconds", async () => {

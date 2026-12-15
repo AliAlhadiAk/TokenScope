@@ -1,0 +1,28 @@
+# Dependencies and build
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Local helper state and generated Compose overrides (contain host paths)
+.artifacts/
+docker-compose.override.yml
+compose.override.yml
+
+# Never commit real transcripts or exports
+*.jsonl
+!fixtures/**/*.jsonl
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

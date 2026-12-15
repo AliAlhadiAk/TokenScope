@@ -86,7 +86,7 @@
       "dependsOn": ["02"],
       "owns": ["src/server/db/copy/**", "src/server/db/writer/**", "tests/db/writer/**"],
       "verify": ["pnpm test:db"],
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "06",

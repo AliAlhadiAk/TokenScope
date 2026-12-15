@@ -15,7 +15,7 @@ Single reference for configuration. `.env.example` mirrors this with placeholder
 
 | Variable | Used by | Default | Notes |
 | --- | --- | --- | --- |
-| `TOKENSCOPE_PORT` | compose | `5299` | Host port for the app |
+| `TOKENSCOPE_PORT` | compose, app | `5299` | Published host port. The app also reads it: the Host allowlist uses this port, not `PORT` |
 | `TOKENSCOPE_DB_PORT` | compose | `55432` | Host port for the database |
 | `TOKENSCOPE_DB_USER` | compose, app | `tokenscope` | Local development credential |
 | `TOKENSCOPE_DB_PASSWORD` | compose, app | none | **Secret.** Set locally; never committed, never logged |
@@ -24,11 +24,11 @@ Single reference for configuration. `.env.example` mirrors this with placeholder
 | `TOKENSCOPE_CLAUDE_PROJECTS` | compose | `~/.claude/projects` | Host path mounted read-only at `/usage/claude` |
 | `LocalUsage__Enabled` | app | `false` | `true` or `false`. Turns the collector on. Names follow the reference repo |
 | `LocalUsage__ClaudePath` | app | `/usage/claude` | Container path of the mounted folder |
-| `HOSTNAME` | Next.js standalone | `0.0.0.0` in the container image, `127.0.0.1` for host dev | See `.claude/rules/infrastructure.md` |
+| `HOSTNAME` | Next.js standalone | `0.0.0.0` in the container image, `127.0.0.1` for host dev | See `.claude/rules/infrastructure.md`. The bind guard runs in production builds only and refuses a non-loopback or unset value without a signal; it exits the process with status 1 |
 | `PORT` | Next.js standalone | `8080` in the container | |
-| `TOKENSCOPE_ALLOWED_HOSTS` **(proposed)** | app | `localhost,127.0.0.1,[::1]` (with port) | Host header allowlist. Extra hosts only behind a gateway |
-| `TOKENSCOPE_GATEWAY` **(proposed)** | app | unset | Set only when an authenticated gateway fronts every route; satisfies the bind guard (if adopted) |
-| `TOKENSCOPE_PUBLISHED_LOOPBACK` **(proposed)** | app | set by compose | Tells the bind guard the host publish is loopback, so an in-container `0.0.0.0` bind is acceptable |
+| `TOKENSCOPE_ALLOWED_HOSTS` | app | `localhost,127.0.0.1,[::1]` | Host header allowlist. Entries get `:TOKENSCOPE_PORT` unless they carry their own port. Extra hosts only behind a gateway |
+| `TOKENSCOPE_GATEWAY` | app | unset | Set only when an authenticated gateway fronts every route; satisfies the bind guard |
+| `TOKENSCOPE_PUBLISHED_LOOPBACK` | app | set by compose | Tells the bind guard the host publish is loopback, so an in-container `0.0.0.0` bind is acceptable |
 | `NODE_ENV` | Next.js | `production` in the image | |
 
 ## Paths

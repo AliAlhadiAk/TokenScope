@@ -61,6 +61,6 @@ paths:
 | `/api/ingestion/status` | GET | Queue depth, collector offsets summary, aggregate refresh state |
 | `/api/import/preview` | POST | Upload, validate, store preview for 10 minutes |
 | `/api/import/commit` | POST | Commit a preview by id |
-| `/mcp` | POST (GET) | MCP, read-only |
+| `/mcp` | POST (GET, DELETE: 405) | MCP, read-only, stateless, 256 KiB body cap |
 
 Update this table when a route is added; the implementation is the authority, this is the index.

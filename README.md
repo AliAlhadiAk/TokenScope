@@ -122,6 +122,8 @@ docker compose up -d --build
 claude mcp add --transport http tokenscope http://127.0.0.1:5299/mcp
 ```
 
+The `claude mcp add` command is untested against a live Claude Code session so far.
+
 Commands and variables are specified in [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md).
 
 ## Roadmap

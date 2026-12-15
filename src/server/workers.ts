@@ -7,6 +7,8 @@ import { refreshPending } from "@/server/db/writer/refresh";
 import { getEnv } from "@/server/env";
 import { scanOnce } from "@/server/ingestion/collector";
 import { collectorState, failureAt } from "@/server/ingestion/collector/status";
+import { startLiveDrain, stopLiveDrain } from "@/server/ingestion/live/drain-loop";
+import { closeQueue } from "@/server/ingestion/live/queue";
 import { log } from "@/server/log";
 
 export const POLL_INTERVAL_MS = 5_000;
@@ -101,6 +103,7 @@ export function startWorkers(): void {
   const abort = new AbortController();
   state.abort = abort;
   state.loop = runLoop(env.LocalUsage__Enabled ? env.LocalUsage__ClaudePath : null, abort.signal);
+  startLiveDrain();
   process.once("SIGTERM", onSigterm);
   log.info("workers.started", { ok: env.LocalUsage__Enabled });
 }
@@ -130,8 +133,10 @@ export async function stopWorkers(): Promise<void> {
   const loop = state.loop;
   if (!loop) return;
   process.removeListener("SIGTERM", onSigterm);
+  closeQueue();
   state.abort?.abort();
-  await loop;
+  // The live drain has its own 10-second limit, so it runs beside the collector stop, not after it.
+  await Promise.all([loop, stopLiveDrain()]);
   state.loop = null;
   state.abort = null;
   await closePool();

@@ -32,7 +32,6 @@ paths:
 | Code | When |
 | --- | --- |
 | 200 | OK |
-| 202 | Accepted into the live queue |
 | 400 | Failed validation (`error.code = 'invalid_request'`) |
 | 403 | Rejected Host or Origin |
 | 404 | Unknown route or preview id |
@@ -54,11 +53,11 @@ paths:
 
 | Route | Method | Purpose |
 | --- | --- | --- |
-| `/v1/logs` | POST | OTLP/HTTP JSON ingest. Bounded queue, `202` or retryable rejection |
+| `/v1/logs` | POST | OTLP/HTTP JSON ingest, 4 MiB cap, no compression. Bounded queue; `200` with `{}` (what OTLP requires, not 202), or `503` with `Retry-After` when full |
 | `/api/summary` | GET | Totals for a source and range, with coverage. Query: `source`, `from`, `to` (all required) |
 | `/api/series` | GET | Time series for a source and range. Bucket chosen from the range length (`1m` up to 6 h, `1h` up to 14 d, else `1d`); optional `bucket` over 1,500 points is a 400. Points carry `partial` |
 | `/api/models` | GET | Breakdown by model, largest first. Optional `limit` (default 50, max 500) |
-| `/api/ingestion/status` | GET | Standard envelope, context for `claude-local`. `data.lastScanAt` (ISO UTC or null), `data.refreshPending` (boolean), last scan counts and skip reasons, last failures by code. No file names, paths, or hashes. Queue depth is added by step 10 |
+| `/api/ingestion/status` | GET | Standard envelope, context for `claude-local`. `data.lastScanAt` (ISO UTC or null), `data.refreshPending` (boolean), last scan counts and skip reasons, last failures by code. No file names, paths, or hashes. `data.live` has the live queue `depth`, `capacity` and `refusedBatches` |
 | `/api/import/preview` | POST | Upload, validate, store preview for 10 minutes |
 | `/api/import/commit` | POST | Commit a preview by id |
 | `/mcp` | POST (GET, DELETE: 405) | MCP, read-only, stateless, 256 KiB body cap |

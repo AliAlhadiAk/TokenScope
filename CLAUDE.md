@@ -6,7 +6,7 @@ Tracks Claude Code requests, tokens, and **estimated** API costs. Next.js app ba
 
 ## Status
 
-Scaffolded: Next.js (App Router, TypeScript strict, `src/`) with pnpm. No ingestion, database, or MCP code yet. The build follows `docs/plan/README.md`: twelve steps, each with a plan, a branch, and owned files. Hooks block application code outside its step. Decisions are in `docs/DECISIONS.md`, and override any **(proposed)** tag that remains elsewhere. When you scaffold or change something, update this file and `docs/` in the same change.
+Scaffolded: Next.js (App Router, TypeScript strict, `src/`) with pnpm. Step 01 added dependencies, shared contracts (`src/lib`), env, logging, UI primitives and CI. No ingestion, database, or MCP code yet. The build follows `docs/plan/README.md`: twelve steps, each with a plan, a branch, and owned files. Hooks block application code outside its step. Decisions are in `docs/DECISIONS.md`, and override any **(proposed)** tag that remains elsewhere. When you scaffold or change something, update this file and `docs/` in the same change.
 
 ## Invariants (never break these)
 

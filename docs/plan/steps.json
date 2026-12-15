@@ -149,7 +149,7 @@
       "dependsOn": ["03", "07"],
       "owns": ["src/server/mcp/**", "src/app/mcp/**", "tests/db/mcp/**"],
       "verify": ["pnpm test:db", "pnpm build"],
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "10",

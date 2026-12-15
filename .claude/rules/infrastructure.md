@@ -26,7 +26,7 @@ paths:
   ENV HOSTNAME=0.0.0.0
   ```
   The loopback guarantee comes from the host-side publish prefix, not from the container bind. The edit hook allows a `0.0.0.0` line only if that line or the one above carries `in-container-bind`.
-- Consequence for the bind guard (DECISIONS P1): it must not reject `0.0.0.0` blindly, or the container fails to start. It needs an explicit signal that the host publish is loopback (for example `TOKENSCOPE_PUBLISHED_LOOPBACK=1` set by compose), and refuses a non-loopback bind without that signal or a gateway setting.
+- Consequence for the bind guard (DECISIONS P1): it must not reject `0.0.0.0` blindly, or the container fails to start. It needs an explicit signal that the host publish is loopback (for example `TOKENSCOPE_PUBLISHED_LOOPBACK=true` set by compose), and refuses a non-loopback bind without that signal or a gateway setting.
 - `app` depends on `timescaledb` with `condition: service_healthy`. Healthchecks: `pg_isready` for the database, an HTTP check on a cheap `/api/health` route for the app (health returns no data).
 - Pin image tags (`timescale/timescaledb:<exact-version>-pg<major>`), never `latest`. Record the pinned version in `docs/TECH-REFERENCE.md`.
 - Volumes: a named volume for the database data directory. The Claude projects folder is a **bind mount, read-only** (`:ro`) at `/usage/claude`. Mount nothing else from the host. Never mount `~/.claude` as a whole (it holds credentials).

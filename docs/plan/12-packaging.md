@@ -8,7 +8,7 @@ Someone with Docker and a clone gets a working dashboard with their own history 
 
 ## Contracts
 
-`docker-compose.yml` has the services `timescaledb` (from 02) and `app`. The app image listens on 8080 inside and is published as `127.0.0.1:${TOKENSCOPE_PORT:-5299}:8080`. Compose sets `TOKENSCOPE_PUBLISHED_LOOPBACK=1`, which satisfies the bind guard from 03. The details are in `.claude/rules/infrastructure.md`.
+`docker-compose.yml` has the services `timescaledb` (from 02) and `app`. The app image listens on 8080 inside and is published as `127.0.0.1:${TOKENSCOPE_PORT:-5299}:8080`. Compose sets `TOKENSCOPE_PUBLISHED_LOOPBACK=true`, which satisfies the bind guard from 03. The details are in `.claude/rules/infrastructure.md`.
 
 ## Tasks
 

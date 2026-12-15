@@ -10,7 +10,7 @@ Versions pinned for this project (fill in at scaffold time; never `latest`):
 | pnpm | 11.24.0 | CI pins it in `.github/workflows/ci.yml` |
 | Next.js | 16.5.1 | App Router, `output: 'standalone'` |
 | React | 19.3.1 | |
-| TimescaleDB image | _tbd_ | `timescale/timescaledb:<version>-pg<major>`, pinned in step 02 |
+| TimescaleDB image | `timescale/timescaledb:2.32.3-pg17` | Pinned in `docker-compose.yml` and `tests/harness/database.ts`; keep them equal |
 | PostgreSQL driver | `pg` 8.23.1 + `pg-copy-streams` 7.0.0 | DECISIONS D13 |
 | MCP SDK | `@modelcontextprotocol/sdk` 1.32.2 | |
 | Zod | 4.6.7 | Input validation |
@@ -56,6 +56,7 @@ Reported cost is the client's number. Rate-card cost is our calculation from a h
 - **Continuous aggregates** (`CREATE MATERIALIZED VIEW ... WITH (timescaledb.continuous)`) precompute `time_bucket` rollups. Facts that bite:
   - Creating one **cannot run inside a transaction block**. The migration runner must execute those statements outside its normal per-migration transaction (`WITH NO DATA`, then policy, then explicit refresh).
   - They are materialized-only by default in recent versions **[verify]**: data newer than the last refresh is not in the view. That is why queries read aggregates for complete buckets and raw rows for the partial edge buckets.
+  - Verified on 2.32.3: after a refresh, rows inserted behind it show up in `spend_1m` and `spend_1h` without another refresh, but not in `spend_1d` until it is refreshed. Query code reads raw rows for any range `spend_1d` has not refreshed.
   - Hierarchical aggregates are supported: `spend_1d` is defined over `spend_1h`, not over raw rows **[verify]** minimum version.
   - Refresh: `add_continuous_aggregate_policy(...)` for recent windows; `CALL refresh_continuous_aggregate(view, start, end)` after bulk historical imports. The `CALL` also cannot run in a transaction block, and MCP must never be able to issue it.
   - Changing an aggregate's definition means dropping and recreating it (a destructive migration; see `add-migration`).
@@ -110,3 +111,4 @@ Reported cost is the client's number. Rate-card cost is our calculation from a h
 | Collector re-imports a file | Offset lost or file replaced | `collector_checkpoints`; replay protection should still prevent duplicates |
 | App unreachable from host in Docker | Container bound to loopback or wrong port | In-container bind; compose publish |
 | `COPY` fails with encoding error | Binary field encoding mismatch | Golden-byte encoder tests |
+| A container named `tokenscope-test-*` is still running after a test run | The `pnpm test:db` run was killed before its teardown | `docker ps --filter name=tokenscope-test-`, then `docker stop <name>`. It was started with `--rm` on tmpfs, so stopping removes it and leaves no volume |

@@ -1,6 +1,6 @@
 # Architecture
 
-Behavior and schema are modelled on the `m-jovanovic/tokenscope` reference (read-only design reference). This file is the source of truth for **this** project. The SQL and layout below are a sketch until migrations exist.
+Behavior and schema are modelled on the `m-jovanovic/tokenscope` reference (read-only design reference). This file is the source of truth for **this** project. The schema below matches `db/migrations/0001`-`0003`.
 
 ## Data flow
 
@@ -38,43 +38,43 @@ Start Claude Code with a settings file that points its OTLP/HTTP JSON exporter a
 ### Manual import
 Preview → import. Maximum 10 MiB and 50,000 records. Preview expires after 10 minutes. Intended for completed sessions; use the collector for growing files. Keeps the first imported version of each request across uploads.
 
-## Storage (sketch)
+## Storage
+
+Ordered, append-only files in `db/migrations/`, applied by `src/server/db/migrate.ts` under `pg_advisory_lock` and recorded in `schema_migrations (name, checksum, applied_at)`. The checksum is a SHA-256 of the file with normalized line endings; an applied file that changed is an error. A file starting with `-- no-transaction` is split on lines reading `-- statement` and each part is sent alone (continuous aggregates cannot be created in a transaction block); such files use `IF NOT EXISTS` so a half-applied file can run again.
+
+- `0001_schema.sql`: extension, `request_keys`, the `api_requests` hypertable (daily chunks), `collector_checkpoints`, `pending_refreshes`.
+- `0002_aggregates.sql`: `spend_1m`, `spend_1h`, `spend_1d` (over `spend_1h`) with refresh policies. All are real-time (`materialized_only = false`).
+- `0003_reader_role.sql`: `tokenscope_reader` (`NOLOGIN`, `SELECT` only), granted to the migrating user so `SET LOCAL ROLE` works.
 
 ```sql
 -- Replay protection lives outside the hypertable: a hypertable unique index must
 -- include the time column, and an event's timestamp can change.
-CREATE TABLE request_keys (
-  source      text        NOT NULL,
-  event_key   text        NOT NULL,      -- hashed identity
-  first_seen  timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (source, event_key)
-);
+request_keys (
+  source text, event_key text, event_time timestamptz, first_seen timestamptz,
+  PRIMARY KEY (source, event_key)         -- event_time finds the stored row's chunk
+)
 
-CREATE TABLE api_requests (
-  source              text        NOT NULL,
-  event_key           text        NOT NULL,
-  event_time          timestamptz NOT NULL,
-  session_hash        text,
-  model               text,
-  input_tokens        bigint,
-  output_tokens       bigint,
-  cache_read_tokens   bigint,
-  cache_write_tokens  bigint,
-  cost_microdollars   bigint,            -- NULL = unpriced. Never 0 for unknown
-  cost_origin         text,              -- 'reported' | 'rate-card' | NULL
-  price_version       text,              -- rate card label when cost_origin = 'rate-card'
-  attribution         jsonb              -- optional, may be private
-);
-SELECT create_hypertable('api_requests', 'event_time', chunk_time_interval => INTERVAL '1 day');
-CREATE INDEX ON api_requests (source, event_key, event_time DESC);
+api_requests (                            -- hypertable on event_time
+  source, event_key, event_time, session_hash, model,
+  input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
+  cache_write_5m_tokens, cache_write_1h_tokens,   -- nullable: durations price differently
+  cost_microdollars bigint,               -- NULL = unpriced. Never 0 for unknown
+  cost_origin text,                       -- 'reported' | 'rate-card' | NULL
+  price_version text                      -- rate card label when cost_origin = 'rate-card'
+)                                         -- index (source, event_key, event_time DESC); no attribution column
 
-CREATE TABLE collector_checkpoints (
-  file_hash   text PRIMARY KEY,
-  byte_offset bigint NOT NULL,
-  size_bytes  bigint NOT NULL,
-  updated_at  timestamptz NOT NULL DEFAULT now()
-);
+collector_checkpoints (
+  file_hash text PRIMARY KEY, byte_offset bigint, size_bytes bigint,
+  head_hash text, head_length bigint,     -- detect a replaced file that is not shorter
+  updated_at timestamptz
+)
+
+pending_refreshes (id, from_time, to_time) -- written with the rows so a crash leaves a to-do, not stale totals
 ```
+
+**Pools.** `getPool()` is one bounded write pool (10 connections, 30 s statement timeout). `withReadOnly` runs `BEGIN READ ONLY`, `SET LOCAL ROLE tokenscope_reader`, `SET LOCAL statement_timeout = '5s'`, so a write fails even if the transaction mode were forgotten. `int8` and `numeric` results parse to `number` and throw above the safe-integer range.
+
+**Test database.** `pnpm test:db` starts one `docker run --rm` TimescaleDB on a random loopback port with data on `tmpfs` (no volume), and gives each test file its own database.
 
 Writes: `UsageEventWriter` claims keys in `request_keys` and writes accepted rows with binary `COPY` in **one transaction**. A failure leaves neither rows nor keys behind, so retries are safe.
 

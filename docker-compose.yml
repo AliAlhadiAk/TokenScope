@@ -1,0 +1,22 @@
+# The app service is added in step 12.
+services:
+  timescaledb:
+    image: timescale/timescaledb:2.32.3-pg17
+    restart: unless-stopped
+    command: ["postgres", "-c", "timescaledb.telemetry_level=off"]
+    environment:
+      POSTGRES_USER: ${TOKENSCOPE_DB_USER:-tokenscope}
+      POSTGRES_PASSWORD: ${TOKENSCOPE_DB_PASSWORD:?Set TOKENSCOPE_DB_PASSWORD in .env (pnpm env:init)}
+      POSTGRES_DB: ${TOKENSCOPE_DB_NAME:-tokenscope}
+    ports:
+      - "127.0.0.1:${TOKENSCOPE_DB_PORT:-55432}:5432"
+    volumes:
+      - tokenscope-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  tokenscope-db:

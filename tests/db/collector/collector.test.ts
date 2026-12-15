@@ -42,6 +42,25 @@ describe("scanOnce", () => {
     expect(rows.every((row) => row.source === "claude-local")).toBe(true);
   });
 
+  it("stores a request at the earliest snapshot time of the batch and never moves it later", async () => {
+    const h = await open(PROJECTS_FIXTURE);
+    const key = hashId("request", "req_syn_001");
+    const storedTime = async (): Promise<string | undefined> =>
+      (await h.pool.query<{ t: Date }>("SELECT event_time AS t FROM api_requests WHERE event_key = $1", [key])).rows[0]?.t.toISOString();
+    await h.scan();
+    const first = await storedTime();
+    await appendFile(
+      join(h.root, "-synthetic-alpha", "0001-session.jsonl"),
+      jsonl([assistantLine({ requestId: "req_syn_001", timestamp: "2026-01-15T11:30:00.000Z", usage: { input_tokens: 5000, output_tokens: 500 } })]),
+    );
+
+    const second = await h.scan();
+
+    expect(first).toBe("2026-01-15T10:00:05.000Z");
+    expect(second.updated).toBe(1);
+    expect(await storedTime()).toBe("2026-01-15T10:00:05.000Z");
+  });
+
   it("keeps the largest snapshot of a growing request, never the sum", async () => {
     const h = await open(PROJECTS_FIXTURE);
 

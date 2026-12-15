@@ -125,6 +125,22 @@ describe("workers", () => {
     expect(order).toEqual(["migrate", "scan"]);
   });
 
+  it("exits with status 1 when migrations fail in production, logging only class and code", async () => {
+    const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+    mocks.migrate.mockRejectedValue(
+      Object.assign(new Error("password authentication failed for postgresql://synthetic-user@host/db"), { code: "28P01" }),
+    );
+
+    await migrateThenStartWorkers(true);
+
+    const logged = errorSpy.mock.calls.map((call) => String(call[0])).join("\n");
+    expect(exit).toHaveBeenCalledWith(1);
+    expect(mocks.scanOnce).not.toHaveBeenCalled();
+    expect(JSON.parse(logged)).toMatchObject({ event: "startup.migrate_failed", errorCode: "28P01", reason: "Error" });
+    expect(logged).not.toContain("synthetic-user");
+    expect(logged).not.toContain("postgresql://");
+  });
+
   it("starts no worker when migrations fail outside production", async () => {
     mocks.migrate.mockRejectedValue(new Error("synthetic failure"));
 

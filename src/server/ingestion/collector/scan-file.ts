@@ -26,6 +26,38 @@ const OPEN_FLAGS = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0);
 
 export type ScanContext = { pool: Pool; now: Date; signal?: AbortSignal };
 
+/**
+ * A failure to open, stat or read one transcript. Only this is counted per file; database errors
+ * from writing rows or checkpoints propagate, so the scan fails and the worker backs off.
+ */
+export class FileReadError extends Error {
+  readonly code: string;
+
+  constructor(cause: unknown) {
+    super("Transcript could not be read", { cause });
+    this.name = "FileReadError";
+    const code = (cause as { code?: unknown } | null)?.code;
+    this.code = typeof code === "string" ? code : "unknown";
+  }
+}
+
+async function fileOp<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    throw new FileReadError(error);
+  }
+}
+
+async function* fileLines(handle: FileHandle, start: number, end: number): AsyncGenerator<LineEvent> {
+  try {
+    // Only read errors land here: a consumer that throws makes for-await call return(), not throw().
+    yield* readLines(handle, start, end);
+  } catch (error) {
+    throw new FileReadError(error);
+  }
+}
+
 type Head = { hash: string; length: number };
 
 async function readHead(handle: FileHandle, length: number): Promise<Head> {
@@ -50,6 +82,19 @@ async function startOffset(handle: FileHandle, saved: Checkpoint | undefined, si
     if (head.hash !== saved.headHash) return { start: 0, restarted: true };
   }
   return { start: saved.byteOffset, restarted: false };
+}
+
+/**
+ * Every snapshot of a request in one batch gets the earliest time among them, so the time a request is
+ * first stored does not depend on which snapshot the writer keeps. Later writes never move it.
+ */
+export function withEarliestTimes(rows: readonly UsageRow[]): UsageRow[] {
+  const earliest = new Map<string, Date>();
+  for (const row of rows) {
+    const known = earliest.get(row.eventKey);
+    if (!known || row.eventTime.getTime() < known.getTime()) earliest.set(row.eventKey, row.eventTime);
+  }
+  return rows.map((row) => ({ ...row, eventTime: earliest.get(row.eventKey) ?? row.eventTime }));
 }
 
 class FileReader {
@@ -81,38 +126,43 @@ class FileReader {
 
   /** Rows commit first; the checkpoint follows, so a crash in between only means reading the lines again. */
   async flush(): Promise<void> {
-    const rows = this.rows;
+    const rows = withEarliestTimes(this.rows);
     this.rows = [];
     if (rows.length > 0) addCounts(this.counts, await writeUsage(rows, "keep-largest", { pool: this.context.pool }));
     await saveCheckpoint(this.context.pool, this.fileHash, this.checkpoint);
   }
 }
 
+async function readFile(context: ScanContext, file: DiscoveredFile, saved: Checkpoint | undefined, handle: FileHandle): Promise<FileCounts> {
+  const size = (await fileOp(() => handle.stat())).size;
+  const { start, restarted } = await fileOp(() => startOffset(handle, saved, size));
+  if (!restarted && saved && start >= size) return emptyCounts();
+
+  const head = await fileOp(() => readHead(handle, Math.min(size, MAX_HEAD_BYTES)));
+  const checkpoint: Checkpoint = { byteOffset: start, sizeBytes: size, headHash: head.hash, headLength: head.length };
+  const reader = new FileReader(context, file.fileHash, checkpoint);
+  reader.counts.restarted = restarted ? 1 : 0;
+  for await (const event of fileLines(handle, start, size)) {
+    reader.accept(event);
+    if (!reader.full) continue;
+    await reader.flush();
+    if (context.signal?.aborted) return reader.counts;
+  }
+  await reader.flush();
+  return reader.counts;
+}
+
 /**
  * Reads the complete lines a file gained since its checkpoint and stores their usage under `claude-local`.
  * The file is opened read-only and never changed. Stops between batches when the signal is aborted.
- * @throws File system errors (the caller counts them) and database errors (the caller retries the scan).
+ * @throws FileReadError when the file cannot be opened or read (the caller counts it); any other error,
+ * such as a database error, is passed on so the scan fails and is retried.
  */
 export async function scanFile(context: ScanContext, file: DiscoveredFile, saved: Checkpoint | undefined): Promise<FileCounts> {
-  const handle = await open(file.path, OPEN_FLAGS);
+  const handle = await fileOp(() => open(file.path, OPEN_FLAGS));
   try {
-    const size = (await handle.stat()).size;
-    const { start, restarted } = await startOffset(handle, saved, size);
-    if (!restarted && saved && start >= size) return emptyCounts();
-
-    const head = await readHead(handle, Math.min(size, MAX_HEAD_BYTES));
-    const checkpoint: Checkpoint = { byteOffset: start, sizeBytes: size, headHash: head.hash, headLength: head.length };
-    const reader = new FileReader(context, file.fileHash, checkpoint);
-    reader.counts.restarted = restarted ? 1 : 0;
-    for await (const event of readLines(handle, start, size)) {
-      reader.accept(event);
-      if (!reader.full) continue;
-      await reader.flush();
-      if (context.signal?.aborted) return reader.counts;
-    }
-    await reader.flush();
-    return reader.counts;
+    return await readFile(context, file, saved, handle);
   } finally {
-    await handle.close();
+    await handle.close().catch(() => undefined);
   }
 }

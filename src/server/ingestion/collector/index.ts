@@ -8,7 +8,7 @@ import { loadCheckpoints } from "./checkpoints";
 import type { Pool } from "./checkpoints";
 import { emptyCounts, mergeCounts } from "./counts";
 import { discoverTranscripts } from "./discover";
-import { scanFile } from "./scan-file";
+import { FileReadError, scanFile } from "./scan-file";
 import { collectorState } from "./status";
 import type { ScanResult } from "./status";
 
@@ -22,11 +22,6 @@ export type ScanOptions = {
   /** Aborting stops the scan after the batch in progress has committed. */
   signal?: AbortSignal;
 };
-
-/** File system errors carry `syscall`; database errors do not, and those must fail the scan. */
-function isFileError(error: unknown): error is Error & { code?: string } {
-  return error instanceof Error && typeof (error as { syscall?: unknown }).syscall === "string";
-}
 
 function logResult(result: ScanResult): void {
   log.info("collector.scan", {
@@ -49,6 +44,7 @@ function logResult(result: ScanResult): void {
  * @param root The folder of Claude Code session transcripts, opened read-only.
  * @param options Pool, clock and abort signal overrides.
  * @returns Counts only, never paths or file names.
+ * Files that cannot be opened or read are counted in `fileErrors`; every other error fails the scan.
  * @throws A database error; the scan is safe to retry because checkpoints follow committed rows.
  */
 export async function scanOnce(root: string, options: ScanOptions = {}): Promise<ScanResult> {
@@ -69,7 +65,7 @@ export async function scanOnce(root: string, options: ScanOptions = {}): Promise
     try {
       mergeCounts(totals, await scanFile(context, file, checkpoints.get(file.fileHash)));
     } catch (error) {
-      if (!isFileError(error)) throw error;
+      if (!(error instanceof FileReadError)) throw error;
       fileErrors += 1;
     }
   }

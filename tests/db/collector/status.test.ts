@@ -43,7 +43,7 @@ describe("GET /api/ingestion/status", () => {
 
     expect(code).toBe(200);
     expect(body.context).toMatchObject({ source: "claude-local", pricedCount: 5, unpricedCount: 2, estimate: true });
-    expect(body.context.from).toBe("2026-01-15T10:00:07.000Z");
+    expect(body.context.from).toBe("2026-01-15T10:00:05.000Z");
     expect(body.data.lastScanAt).toMatch(/Z$/);
     expect(body.data.refreshPending).toBe(true);
     expect(body.data.collector.lastScan?.inserted).toBe(7);

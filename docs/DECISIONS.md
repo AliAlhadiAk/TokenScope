@@ -1,6 +1,6 @@
 # Decisions
 
-Status key: **Settled** (user confirmed), **Proposed** (my default, unconfirmed), **Open** (needs an answer).
+Status key: **Settled** (user confirmed), **Delegated** (the user asked Claude to decide on 2026-12-15; say so to change one), **Open** (needs an answer).
 
 ## Settled
 
@@ -14,27 +14,33 @@ Status key: **Settled** (user confirmed), **Proposed** (my default, unconfirmed)
 | D6 | Local history comes from `~/.claude/projects` | Read-only mount, backfill then poll |
 | D7 | Two Compose services; app serves API and compiled client | Loopback ports `5299` (app), `55432` (db) |
 | D8 | No built-in authentication | Loopback or authenticated gateway |
+| D9 | pnpm is the package manager | Scaffolded with pnpm; `pnpm-lock.yaml` is committed. Do not mix managers |
+| D10 | Vitest is the test runner | `pnpm test` runs `vitest run`; `passWithNoTests` until the first test lands |
 
-## Proposed (confirm or change)
+## Delegated
 
-| # | Proposal | Why |
+P and Q numbers refer to the earlier proposals, which other files still cite.
+
+| # | Decision | Why |
 | --- | --- | --- |
-| P1 | **Loopback bind guard:** refuse to start on a non-loopback address unless a gateway setting is present (Q10) | Cheap protection against exposing an unauthenticated API. The reference does not do this |
-| P2 | Workers start from `instrumentation.ts` (Node runtime only), single replica | Route handlers cannot own long-running watchers. Alternative: custom server |
-| P3 | Driver: `pg` + `pg-copy-streams`, or `postgres.js` | Needs binary `COPY` support. Pick one before writing the writer |
-| P4 | Dedicated read-only DB role for MCP and dashboard reads | Defense in depth beyond read-only transactions |
-| P5 | Host and Origin allowlist on every route | Blocks DNS rebinding and cross-site requests to localhost |
-| P6 | Include the `live` OTLP source | Your brief did not mention it. The reference has it and it is the only low-latency source |
-| P7 | Migrations as ordered SQL files, applied under an advisory lock | Keeps schema reviewable |
+| D11 | **Loopback bind guard** (P1, Q10: yes). The standalone server refuses a non-loopback bind unless `TOKENSCOPE_PUBLISHED_LOOPBACK` or `TOKENSCOPE_GATEWAY` is set | Cheap protection for an API without authentication. The compose signal keeps the container working |
+| D12 | Workers start from `instrumentation.ts`, single replica (P2) | No custom server to maintain |
+| D13 | `pg` with `pg-copy-streams` and our own small binary encoder (P3) | Neither candidate encodes rows. Only four column types are needed |
+| D14 | Reads run as `tokenscope_reader`, a `NOLOGIN` role set with `SET LOCAL ROLE` (P4) | Same protection as a second login, without a second password. Own-database users need `CREATEROLE` |
+| D15 | Host and Origin allowlist on every route (P5) | Blocks DNS rebinding and cross-site requests |
+| D16 | `live` ships, after `claude-local` (P6) | Local history is useful first, and `live` reuses its writer |
+| D17 | Ordered SQL migrations under an advisory lock (P7) | Reviewable schema |
+| D18 | Tailwind, shadcn/ui, Recharts | Components live in the repository, and nothing loads at runtime |
+| D19 | `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` stay on | Already on in the scaffold |
+| D20 | ESLint with type-aware rules is the only lint tool. No formatter in v1 | Lint covers correctness and invariants. Formatting can be added later without code changes |
+| D21 | Inline `eslint-disable` comments have no effect | An agent cannot silence a rule. Exceptions go in `eslint.config.mjs` |
+| D22 | `pnpm env:init` generates `.env` with a random password | No shared default credential |
+| D23 | `demo` data ships as a script that runs only by hand | Needed for UI work and screenshots |
+| D24 | No retention policy in v1 | Usage rows are small, and deleting history should be a choice |
+| D25 | Growing snapshots are replaced whole, never merged field by field | A mix of two snapshots has a cost that matches neither |
+| D26 | Optional attribution is not collected in v1 | It can hold private names, and no v1 view uses it |
+| D27 | The build follows `docs/plan`, one branch and one owner per step | Lets agents work in parallel without overwriting each other |
 
 ## Open
 
-- Q10: accept the loopback guard (P1)? Answer yes or no. Design constraint found while writing the infra rules: inside the container the app must bind `0.0.0.0` for the port mapping to work, so the guard cannot reject that bind outright. It needs a signal that the host publish is loopback (`TOKENSCOPE_PUBLISHED_LOOPBACK`, set by compose) or a gateway setting (`TOKENSCOPE_GATEWAY`). See `.claude/rules/infrastructure.md`.
-- Package manager: npm (assumed in commands and `settings.json` allow-list) vs pnpm.
-- UI component library and styling (shadcn/ui + Tailwind proposed), chart library.
-- Language/runtime strictness flags (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`) proposed in `general.md`.
-- Test runner (Vitest vs Node test runner) and lint/format tooling.
-- Database credentials strategy for the bundled Compose file (generated `.env` vs fixed local-dev defaults).
-- Whether `demo` sample data ships in v1.
-- Retention policy (reference has none).
-- License.
+- License. Until one is chosen, all rights are reserved. This one is yours to decide.

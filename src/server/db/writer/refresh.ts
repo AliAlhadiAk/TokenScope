@@ -77,21 +77,23 @@ async function refreshAll(client: PoolClient, pending: readonly Range[], now: Da
 
 export type RefreshResult = { refreshed: boolean; reason?: "nothing-pending" | "lock-held" };
 
-// A range that reaches into the current day is trimmed to that day, not deleted: its tail is in an
-// open bucket of at least spend_1d. Re-refreshing a trimmed range later is idempotent.
+// Ranges that reach into the current day are replaced by one range per UTC day, trimmed to the
+// current day: their tail is in an open bucket of at least spend_1d. One statement, so the swap is
+// atomic, and only the ids that were read are touched. Re-refreshing a kept range is idempotent.
 const CONSUME_PENDING = `
 WITH day AS (SELECT time_bucket('1 day', $2::timestamptz) AS start),
-trimmed AS (
-  UPDATE pending_refreshes SET from_time = GREATEST(from_time, (SELECT start FROM day))
-  WHERE id = ANY($1::bigint[]) AND to_time > (SELECT start FROM day)
-)
-DELETE FROM pending_refreshes WHERE id = ANY($1::bigint[]) AND to_time <= (SELECT start FROM day)`;
+read AS (DELETE FROM pending_refreshes WHERE id = ANY($1::bigint[]) RETURNING from_time, to_time)
+INSERT INTO pending_refreshes (from_time, to_time)
+SELECT min(GREATEST(from_time, day.start)), max(to_time)
+FROM read, day
+WHERE to_time > day.start
+GROUP BY time_bucket('1 day', GREATEST(from_time, day.start))`;
 
 /**
  * Refreshes `spend_1m`, `spend_1h` and `spend_1d` over the pending ranges. Each view is refreshed
  * only up to the start of its current bucket, because refreshing an unfinished bucket moves the
  * watermark past it and hides rows written to it later. Whatever lies in the current day stays
- * pending (trimmed to the day), so the open buckets of every view are refreshed once they close.
+ * pending, merged into one range per day, so the open buckets of every view are refreshed once they close.
  * Only ranges that were read are touched; ranges written during the refresh are untouched.
  * Runs on a plain pool connection because a refresh cannot run in a transaction.
  * @param now The instant that defines the current, unfinished buckets.

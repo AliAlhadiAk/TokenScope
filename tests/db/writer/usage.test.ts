@@ -187,11 +187,13 @@ describe("writeUsage", () => {
       row(`${name}-nul-session`, 1, { sessionHash: "x\u0000" }),
       row(`${name}-time`, 1, { eventTime: new Date("invalid") }),
       row(`${name}-float`, 1.5),
+      row(`${name}-far`, 1, { eventTime: new Date(8.64e15) }),
+      row(`${name}-early`, 1, { eventTime: new Date(-8.64e15) }),
     ];
 
     const result = await write([...bad, good], "first-wins");
 
-    expect(result).toEqual({ inserted: 1, updated: 0, unchanged: 0, skipped: 5 });
+    expect(result).toEqual({ inserted: 1, updated: 0, unchanged: 0, skipped: 7 });
     expect(await countRows("SELECT count(*)::int AS n FROM request_keys WHERE event_key LIKE $1", [`${name}-%`])).toBe(1);
   });
 

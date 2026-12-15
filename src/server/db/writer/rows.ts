@@ -9,6 +9,10 @@ export function totalTokens(row: UsageRow): number {
   return input + output + cacheRead + cacheWrite;
 }
 
+// Years 1 to 9999: well inside the timestamptz range, so a valid Date cannot fail the COPY.
+const MIN_EVENT_TIME_MS = -62_135_596_800_000;
+const MAX_EVENT_TIME_MS = 253_402_300_799_999;
+
 function hasNul(value: string | null): boolean {
   return value !== null && value.includes("\u0000");
 }
@@ -20,7 +24,8 @@ function isCount(value: number | null): boolean {
 /** False for rows the database or encoder would reject: NUL in text, a bad time, unsafe integers. */
 export function isWritable(row: UsageRow): boolean {
   const { tokens, cost } = row;
-  if (Number.isNaN(row.eventTime.getTime())) return false;
+  const eventMs = row.eventTime.getTime();
+  if (!(eventMs >= MIN_EVENT_TIME_MS && eventMs <= MAX_EVENT_TIME_MS)) return false;
   if ([row.source, row.eventKey, row.sessionHash, row.model, cost.origin, cost.priceVersion].some(hasNul)) return false;
   return [tokens.input, tokens.output, tokens.cacheRead, tokens.cacheWrite, tokens.cacheWrite5m, tokens.cacheWrite1h, cost.microdollars].every(isCount);
 }

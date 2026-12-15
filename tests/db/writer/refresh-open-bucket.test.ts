@@ -78,4 +78,24 @@ describe("refreshPending with open buckets", () => {
     const pending = await select<{ n: number }>(pool, "SELECT count(*)::int AS n FROM pending_refreshes WHERE to_time <= '2026-03-22T00:00:00Z'");
     expect(pending[0]?.n).toBe(0);
   });
+
+  it("merges many small writes in one day into one pending range", async () => {
+    const dayRanges = () =>
+      select<{ n: number }>(pool, "SELECT count(*)::int AS n FROM pending_refreshes WHERE from_time >= '2026-04-05' AND from_time < '2026-04-06'");
+    for (let index = 0; index < 12; index += 1) {
+      await put(`d-${index}`, `2026-04-05T0${index % 10}:00:${10 + index}.000Z`);
+      await refresh("2026-04-05T12:00:00.000Z");
+    }
+
+    expect((await dayRanges())[0]?.n).toBe(1);
+
+    await refresh("2026-04-07T00:00:10.000Z");
+
+    expect((await dayRanges())[0]?.n).toBe(0);
+    const window = ["2026-04-05T00:00:00Z", "2026-04-07T00:00:00Z"] as const;
+    const raw = await totals(...window);
+    for (const view of ["spend_1m", "spend_1h", "spend_1d"] as const) {
+      expect(await aggregated(view, ...window), view).toEqual(raw);
+    }
+  });
 });

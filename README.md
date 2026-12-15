@@ -124,6 +124,24 @@ claude mcp add --transport http tokenscope http://127.0.0.1:5299/mcp
 
 The `claude mcp add` command is untested against a live Claude Code session so far.
 
+### Live capture (OpenTelemetry)
+
+Claude Code can send each API request to TokenScope as it happens. Add these to Claude Code's environment or settings (the `env` block of `settings.json`), then restart Claude Code:
+
+```bash
+CLAUDE_CODE_ENABLE_TELEMETRY=1
+OTEL_LOGS_EXPORTER=otlp
+OTEL_EXPORTER_OTLP_PROTOCOL=http/json
+OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=http://127.0.0.1:5299/v1/logs
+```
+
+Requests then appear under the `live` source within a few seconds. Notes:
+
+- Do not enable prompt or tool-detail logging on the Claude Code side; TokenScope reads only usage attributes and ignores the rest.
+- Events wait in a bounded in-memory queue (10,000 rows) before they are written. **Events still in memory are lost if the process crashes**; a clean shutdown drains for up to 10 seconds. When the queue is full, `/v1/logs` answers 503 with `Retry-After` and the exporter retries.
+- `live` and `claude-local` can describe the same requests. Sources are never merged, so look at one at a time and do not add them together.
+- Compressed bodies and protobuf are refused. Queue depth and refused batches are shown by `GET /api/ingestion/status`.
+
 Commands and variables are specified in [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md).
 
 ## Roadmap
